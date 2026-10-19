@@ -145,6 +145,56 @@
 // Alertas
 .alerts-list { display: flex; flex-direction: column; gap: $spacing-md; }
 
+.alert-group {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-xs;
+  padding: $spacing-sm 0;
+  border-bottom: 1px solid rgba($color-border, 0.5);
+  &:last-child { border-bottom: none; }
+
+  &__header {
+    display: flex;
+    align-items: center;
+    gap: $spacing-sm;
+  }
+
+  &__title {
+    font-size: $font-size-sm;
+    font-weight: 600;
+    color: $color-text-primary;
+  }
+
+  &__empty {
+    font-size: $font-size-sm;
+    color: $color-text-muted;
+    padding-left: $spacing-lg;
+  }
+
+  &__item {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: $spacing-sm;
+    padding: $spacing-xs $spacing-sm;
+    background: rgba($color-bg-overlay, 0.5);
+    border-radius: $radius-sm;
+    margin-left: $spacing-lg;
+  }
+
+  &__message {
+    font-size: $font-size-sm;
+    color: $color-text-secondary;
+    flex: 1;
+  }
+
+  &__time {
+    font-size: 11px;
+    color: $color-text-muted;
+    flex-shrink: 0;
+  }
+}
+
 .alert-item {
   display: flex;
   gap: $spacing-sm;
@@ -173,6 +223,36 @@
 
 // Inventario crítico
 .inventory-list { display: flex; flex-direction: column; gap: $spacing-sm; }
+
+// Alertas de vencidos
+.expired-alerts {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-xs;
+  margin-bottom: $spacing-sm;
+  padding-bottom: $spacing-sm;
+  border-bottom: 1px solid rgba($color-error, 0.25);
+}
+
+.expired-alert-item {
+  display: flex;
+  align-items: center;
+  gap: $spacing-sm;
+  padding: $spacing-xs $spacing-sm;
+  background: rgba($color-error, 0.08);
+  border: 1px solid rgba($color-error, 0.2);
+  border-radius: $radius-sm;
+
+  &__icon {
+    font-size: $font-size-lg;
+    color: $color-error;
+    flex-shrink: 0;
+  }
+
+  &__info { flex: 1; min-width: 0; }
+  &__name   { font-size: $font-size-sm; font-weight: 600; color: $color-text-primary; }
+  &__detail { font-size: 11px; color: $color-error; }
+}
 
 .inventory-item {
   @include flex-between;

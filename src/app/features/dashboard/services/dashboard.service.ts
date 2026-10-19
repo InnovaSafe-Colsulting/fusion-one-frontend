@@ -11,6 +11,7 @@ import { Alert, AlertsResponse } from '../models/alert.model';
 import { AlertType } from '../models/alert-type.model';
 import { CriticalInventoryItem, CriticalInventoryResponse } from '../models/critical-inventory.model';
 import { RecentActivityItem, RecentActivityResponse } from '../models/recent-activity.model';
+import { InventoryLot } from '../../../core/models/lot.model';
 import { Observable, of } from 'rxjs';
 import { catchError, map } from 'rxjs/operators';
 
@@ -88,6 +89,16 @@ export class DashboardService {
   getCriticalInventory(): Observable<CriticalInventoryResponse> {
     return this.api.get<CriticalInventoryResponse>('dashboard/critical-inventory', { branch_id: 1 }).pipe(
       catchError(() => of({ total: 0, data: [] }))
+    );
+  }
+
+  getExpirationAlerts(): Observable<InventoryLot[]> {
+    return this.api.get<any>('inventory-lots').pipe(
+      map(r => {
+        const lots: InventoryLot[] = Array.isArray(r) ? r : (r?.data ?? []);
+        return lots.filter(l => l.expiration_flag === 'expired' || l.expiration_flag === 'expires_30');
+      }),
+      catchError(() => of([]))
     );
   }
 

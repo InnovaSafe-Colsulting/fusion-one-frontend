@@ -1,0 +1,49 @@
+<div class="calc-wrapper">
+
+  <button class="calc-fab" (click)="toggle()" [class.calc-fab--open]="isOpen()" title="Calculadora">
+    🧮
+  </button>
+
+  @if (isOpen()) {
+    <div class="calc-modal" (click)="$event.stopPropagation()">
+
+      <div class="calc-modal__header">
+        <span class="calc-modal__title">Calculadora</span>
+        <button class="calc-modal__close" (click)="close()">✕</button>
+      </div>
+
+      <div class="calc-body">
+
+        <div class="calc-display">
+          <span class="calc-display__expr">{{ expression() }}</span>
+          <span class="calc-display__value">{{ display() }}</span>
+        </div>
+
+        @if (history().length > 0) {
+          <div class="calc-history">
+            @for (h of history(); track $index) {
+              <span class="calc-history__item">{{ h }}</span>
+            }
+          </div>
+        }
+
+        <div class="calc-grid">
+          @for (row of buttons; track $index) {
+            @for (btn of row; track btn) {
+              <button
+                class="calc-btn"
+                [class.calc-btn--operator]="isOperator(btn)"
+                [class.calc-btn--equals]="isEquals(btn)"
+                [class.calc-btn--special]="isSpecial(btn)"
+                (click)="press(btn)">
+                {{ btn }}
+              </button>
+            }
+          }
+        </div>
+
+      </div>
+    </div>
+  }
+
+</div>

@@ -46,6 +46,66 @@ export const routes: Routes = [
           import('./features/dashboard/dashboard.component').then(m => m.DashboardComponent),
       },
       {
+        path: 'administration/currencies',
+        loadComponent: () =>
+          import('./features/administration/currencies/currencies.component').then(m => m.CurrenciesComponent),
+      },
+      {
+        path: 'administration/payment-methods',
+        loadComponent: () =>
+          import('./features/administration/payment-methods/payment-methods.component').then(m => m.PaymentMethodsComponent),
+      },
+      {
+        path: 'administration/permissions',
+        loadComponent: () =>
+          import('./features/administration/permissions/permissions.component').then(m => m.PermissionsComponent),
+      },
+      {
+        path: 'administration/roles',
+        loadComponent: () =>
+          import('./features/administration/roles/role-list/role-list.component').then(m => m.RoleListComponent),
+      },
+      {
+        path: 'administration/roles/new',
+        loadComponent: () =>
+          import('./features/administration/roles/role-form/role-form.component').then(m => m.RoleFormComponent),
+      },
+      {
+        path: 'administration/roles/edit/:id',
+        loadComponent: () =>
+          import('./features/administration/roles/role-form/role-form.component').then(m => m.RoleFormComponent),
+      },
+      {
+        path: 'administration/users',
+        loadComponent: () =>
+          import('./features/administration/users/user-list/user-list.component').then(m => m.UserListComponent),
+      },
+      {
+        path: 'administration/users/new',
+        loadComponent: () =>
+          import('./features/administration/users/user-form/user-form.component').then(m => m.UserFormComponent),
+      },
+      {
+        path: 'administration/users/edit/:id',
+        loadComponent: () =>
+          import('./features/administration/users/user-form/user-form.component').then(m => m.UserFormComponent),
+      },
+      {
+        path: 'administration/branches',
+        loadComponent: () =>
+          import('./features/administration/branches/branch-list/branch-list.component').then(m => m.BranchListComponent),
+      },
+      {
+        path: 'administration/branches/new',
+        loadComponent: () =>
+          import('./features/administration/branches/branch-form/branch-form.component').then(m => m.BranchFormComponent),
+      },
+      {
+        path: 'administration/branches/edit/:id',
+        loadComponent: () =>
+          import('./features/administration/branches/branch-form/branch-form.component').then(m => m.BranchFormComponent),
+      },
+      {
         path: 'administration/company/general',
         loadComponent: () =>
           import('./features/administration/company/company.component').then(m => m.CompanyComponent),
@@ -64,6 +124,86 @@ export const routes: Routes = [
         path: 'configuration',
         redirectTo: 'configuration/settings',
         pathMatch: 'full',
+      },
+      {
+        path: 'products/categories',
+        loadComponent: () =>
+          import('./features/products/categories/categories.component').then(m => m.CategoriesComponent),
+      },
+      {
+        path: 'products/product-types',
+        loadComponent: () =>
+          import('./features/products/product-types/product-types.component').then(m => m.ProductTypesComponent),
+      },
+      {
+        path: 'products/price-lists',
+        loadComponent: () =>
+          import('./features/products/price-lists/price-lists.component').then(m => m.PriceListsComponent),
+      },
+      {
+        path: 'products/variants',
+        loadComponent: () =>
+          import('./features/products/variants/variants.component').then(m => m.VariantsComponent),
+      },
+      {
+        path: 'products/promotions',
+        loadComponent: () =>
+          import('./features/products/promotions/promotions.component').then(m => m.PromotionsComponent),
+      },
+      {
+        path: 'products/modifiers',
+        loadComponent: () =>
+          import('./features/products/modifiers/modifiers.component').then(m => m.ModifiersComponent),
+      },
+      {
+        path: 'products/combos',
+        loadComponent: () =>
+          import('./features/products/combos/combos.component').then(m => m.CombosComponent),
+      },
+      {
+        path: 'products/ingredients',
+        loadComponent: () =>
+          import('./features/products/ingredients/ingredients.component').then(m => m.IngredientsComponent),
+      },
+      {
+        path: 'inventory/warehouses',
+        loadComponent: () =>
+          import('./features/inventory/warehouses/warehouses.component').then(m => m.WarehousesComponent),
+      },
+      {
+        path: 'inventory/movements',
+        loadComponent: () =>
+          import('./features/inventory/movements/movements.component').then(m => m.MovementsComponent),
+      },
+      {
+        path: 'inventory/physical-counts',
+        loadComponent: () =>
+          import('./features/inventory/physical-counts/physical-counts.component').then(m => m.PhysicalCountsComponent),
+      },
+      {
+        path: 'inventory/kardex',
+        loadComponent: () =>
+          import('./features/inventory/kardex/kardex.component').then(m => m.KardexComponent),
+      },
+      {
+        path: 'inventory/expirations',
+        loadComponent: () =>
+          import('./features/inventory/expirations/expirations.component').then(m => m.ExpirationsComponent),
+      },
+      {
+        path: 'products',
+        loadComponent: () =>
+          import('./features/products/product-list/product-list.component').then(m => m.ProductListComponent),
+      },
+      {
+        path: 'products/new',
+        loadComponent: () =>
+          import('./features/products/product-form/product-form.component').then(m => m.ProductFormComponent),
+      },
+      {
+        path: 'products/edit/:id',
+        loadComponent: () =>
+          import('./features/products/product-form/product-form.component').then(m => m.ProductFormComponent),
       },
     ],
   },

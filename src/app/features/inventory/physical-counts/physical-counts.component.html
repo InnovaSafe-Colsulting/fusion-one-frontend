@@ -1,0 +1,173 @@
+<div class="pc-page">
+
+  <!-- Header -->
+  <div class="pc-page__header">
+    <div>
+      <h1 class="pc-page__title">Conteos físicos</h1>
+      <p class="pc-page__subtitle">Registra y gestiona los conteos físicos de inventario</p>
+    </div>
+  </div>
+
+  <!-- Toolbar -->
+  <div class="toolbar">
+    <input class="toolbar__input" type="text" placeholder="Buscar por producto..."
+      [ngModel]="filterText()" (ngModelChange)="onSearch($event)" />
+    <button class="btn btn--primary" (click)="openCreate()">＋ Nuevo registro físico</button>
+  </div>
+
+  @if (loading()) {
+    <div class="loading"><span class="loading__spinner"></span><p>Cargando conteos...</p></div>
+  } @else if (filteredRows().length === 0) {
+    <div class="empty"><span class="empty__icon">📋</span><p>No hay registros de conteos físicos</p></div>
+  } @else {
+    <div class="table-wrapper">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Producto</th>
+            <th>Inventario</th>
+            <th>Inventario físico</th>
+            <th>Opciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of filteredRows(); track row.inventory.id) {
+            <tr>
+              <td data-label="Producto"><strong>{{ row.productName }}</strong></td>
+              <td data-label="Inventario">
+                <span class="qty-badge">{{ +row.inventory.quantity | number:'1.0-2' }}</span>
+              </td>
+              <td data-label="Inventario físico">
+                @if (row.physicalQty !== null) {
+                  <span class="qty-badge qty-badge--physical">{{ +row.physicalQty | number:'1.0-2' }}</span>
+                } @else {
+                  <span class="text-muted">—</span>
+                }
+              </td>
+              <td data-label="Opciones">
+                <div class="actions">
+                  <button class="action-btn action-btn--edit"   (click)="openEdit(row)"      title="Editar">✏️</button>
+                  <button class="action-btn action-btn--delete" (click)="confirmDelete(row)"  title="Eliminar">🗑️</button>
+                </div>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+
+</div>
+
+<!-- ═══ Modal Conteo ═══ -->
+@if (showModal()) {
+  <div class="modal-backdrop" (click)="closeModal()">
+    <div class="modal-box modal-box--lg" (click)="$event.stopPropagation()">
+      <div class="modal-box__header">
+        <h3 class="modal-box__title">{{ editingAdj() ? 'Editar conteo' : 'Nuevo conteo físico' }}</h3>
+        <button class="modal-box__close" (click)="closeModal()">✕</button>
+      </div>
+      <form [formGroup]="form" (ngSubmit)="save()" class="modal-form">
+
+        <div class="form-row">
+          <div class="field-group">
+            <label class="field-group__label">Bodega <span class="required">*</span></label>
+            <select class="field-group__input" [class.field-group__input--error]="fieldError('warehouse_id')"
+              formControlName="warehouse_id">
+              <option [ngValue]="null">Seleccionar bodega...</option>
+              @for (w of warehouses(); track w.id) {
+                <option [ngValue]="w.id">{{ w.name }}</option>
+              }
+            </select>
+            @if (fieldError('warehouse_id')) { <span class="field-error">{{ fieldError('warehouse_id') }}</span> }
+          </div>
+          <div class="field-group">
+            <label class="field-group__label">Usuario</label>
+            <input class="field-group__input" type="text" [value]="currentUserName()" disabled />
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="field-group">
+            <label class="field-group__label">Producto <span class="required">*</span></label>
+            <select class="field-group__input" [class.field-group__input--error]="fieldError('product_id')"
+              formControlName="product_id" (change)="onProductChange()">
+              <option [ngValue]="null">Seleccionar producto...</option>
+              @for (p of products(); track p.id) {
+                <option [ngValue]="p.id">{{ p.name }}</option>
+              }
+            </select>
+            @if (fieldError('product_id')) { <span class="field-error">{{ fieldError('product_id') }}</span> }
+          </div>
+          <div class="field-group">
+            <label class="field-group__label">Estado <span class="required">*</span></label>
+            <select class="field-group__input" formControlName="status">
+              @for (opt of statusOptions; track opt.value) {
+                <option [value]="opt.value">{{ opt.label }}</option>
+              }
+            </select>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="field-group">
+            <label class="field-group__label">Cantidad anterior</label>
+            <input class="field-group__input field-group__input--readonly" type="number"
+              formControlName="previous_quantity" readonly />
+          </div>
+          <div class="field-group">
+            <label class="field-group__label">Nuevo conteo <span class="required">*</span></label>
+            <input class="field-group__input" [class.field-group__input--error]="fieldError('new_quantity')"
+              type="number" min="0" step="0.0001" placeholder="0" formControlName="new_quantity" />
+            @if (fieldError('new_quantity')) { <span class="field-error">{{ fieldError('new_quantity') }}</span> }
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="field-group">
+            <label class="field-group__label">Diferencia</label>
+            <input class="field-group__input field-group__input--readonly" type="number"
+              [value]="difference()" readonly />
+          </div>
+          <div class="field-group">
+            <label class="field-group__label">Razón</label>
+            <input class="field-group__input" type="text" placeholder="Ej: Conteo físico mensual"
+              formControlName="reason" maxlength="255" />
+          </div>
+        </div>
+
+        <div class="modal-box__actions">
+          <button type="button" class="btn btn--ghost" (click)="closeModal()">Cancelar</button>
+          <button type="submit" class="btn btn--primary" [disabled]="saving() || form.invalid">
+            @if (saving()) { <span class="btn-spinner"></span> } @else { Guardar }
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}
+
+<!-- ═══ Modal eliminar ═══ -->
+@if (toDelete()) {
+  <div class="modal-backdrop" (click)="cancelDelete()">
+    <div class="modal-box modal-box--sm" (click)="$event.stopPropagation()">
+      <p class="modal-box__icon">🗑️</p>
+      <h3 class="modal-box__title">¿Eliminar conteo?</h3>
+      <p class="modal-box__message">¿Estás seguro de eliminar el conteo de <strong>{{ toDelete()!.productName }}</strong>? Esta acción no se puede deshacer.</p>
+      <div class="modal-box__actions">
+        <button class="btn btn--ghost" (click)="cancelDelete()">No, cancelar</button>
+        <button class="btn btn--danger" (click)="doDelete()">Sí, eliminar</button>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- Toast -->
+@if (toast()) {
+  <div class="pc-toast" [class.pc-toast--error]="toast()!.type === 'error'">
+    <span class="pc-toast__icon">{{ toast()!.type === 'success' ? '✅' : '❌' }}</span>
+    <p class="pc-toast__msg">{{ toast()!.message }}</p>
+    <button class="pc-toast__close" (click)="closeToast()">✕</button>
+    <span class="pc-toast__bar"></span>
+  </div>
+}

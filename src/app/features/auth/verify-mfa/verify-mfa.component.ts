@@ -115,7 +115,7 @@ export class VerifyMfaComponent implements OnInit, OnDestroy {
         this.verifying.set(false);
         this.verified.set(true);
         this.clearTimer();
-        setTimeout(() => this.router.navigate(['/dashboard']), 1500);
+        setTimeout(() => this.router.navigate(['/dashboard']), 300);
       },
       error: () => {
         this.verifying.set(false);

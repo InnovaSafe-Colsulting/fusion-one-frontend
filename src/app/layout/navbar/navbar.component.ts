@@ -26,7 +26,7 @@ export class NavbarComponent implements OnInit {
   selectedBranch = signal<number | null>(null);
 
   ngOnInit(): void {
-    this.branchService.getActiveBranches().subscribe(data => {
+    this.branchService.getBranches().subscribe(data => {
       this.branches.set(data);
       if (data.length > 0) this.selectedBranch.set(data[0].id);
     });

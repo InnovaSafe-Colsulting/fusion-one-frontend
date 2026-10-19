@@ -130,6 +130,44 @@
           </form>
         </div>
 
+        <!-- Persona de contacto -->
+        <div class="settings-card">
+          <h2 class="settings-card__title">Persona de contacto</h2>
+          <form [formGroup]="contactForm" (ngSubmit)="saveContact()" class="settings-form">
+            <div class="form-grid">
+
+              <div class="field-group">
+                <label class="field-group__label">Nombre</label>
+                <input class="field-group__input" formControlName="first_name" type="text" placeholder="Nombre" />
+              </div>
+
+              <div class="field-group">
+                <label class="field-group__label">Apellido</label>
+                <input class="field-group__input" formControlName="last_name" type="text" placeholder="Apellido" />
+              </div>
+
+              <div class="field-group">
+                <label class="field-group__label">Correo electrónico</label>
+                <input class="field-group__input" formControlName="email" type="email" placeholder="correo@empresa.com" />
+              </div>
+
+              <div class="field-group">
+                <label class="field-group__label">Celular</label>
+                <input class="field-group__input" formControlName="cellphone" type="text" placeholder="Celular" />
+              </div>
+
+            </div>
+
+            <div class="form-footer">
+              @if (contactStatus() === 'success') { <span class="feedback feedback--ok">✓ Cambios guardados</span> }
+              @if (contactStatus() === 'error')   { <span class="feedback feedback--err">✗ Error al guardar</span> }
+              <button class="btn btn--primary" type="submit" [disabled]="contactStatus() === 'saving'">
+                @if (contactStatus() === 'saving') { <span class="btn-spinner"></span> } @else { Guardar cambios }
+              </button>
+            </div>
+          </form>
+        </div>
+
       </div>
     }
 

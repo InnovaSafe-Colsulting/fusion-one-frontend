@@ -1,0 +1,159 @@
+<div class="cat-page">
+
+  <div class="cat-page__header">
+    <div>
+      <h1 class="cat-page__title">Categorías</h1>
+      <p class="cat-page__subtitle">Gestiona las categorías de productos</p>
+    </div>
+    <button class="btn btn--primary" (click)="openCreate()"><span>＋</span> Crear categoría</button>
+  </div>
+
+  <!-- Loading -->
+  @if (loading()) {
+    <div class="loading"><span class="loading__spinner"></span><p>Cargando categorías...</p></div>
+  }
+
+  <!-- Empty -->
+  @if (!loading() && categories().length === 0) {
+    <div class="empty">
+      <span class="empty__icon">🗂️</span>
+      <p>No hay categorías creadas</p>
+    </div>
+  }
+
+  <!-- Tabla -->
+  @if (!loading() && categories().length > 0) {
+    <div class="table-wrapper">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Categoría</th>
+            <th>Jerarquía</th>
+            <th>Descripción</th>
+            <th>Estado</th>
+            <th>Opciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (c of categories(); track c.id) {
+            <tr>
+              <td data-label="Categoría"><strong>{{ c.name }}</strong></td>
+              <td data-label="Jerarquía">
+                @if (c.parent) {
+                  <span class="badge badge--parent">{{ c.parent.name }}</span>
+                } @else {
+                  <span class="badge badge--root">Padre</span>
+                }
+              </td>
+              <td data-label="Descripción">
+                <span class="text-muted">{{ c.description || '—' }}</span>
+              </td>
+              <td data-label="Estado">
+                <button class="toggle" [class.toggle--on]="c.is_active"
+                  [disabled]="togglingId() === c.id"
+                  (click)="toggleStatus(c)"
+                  [attr.aria-label]="c.is_active ? 'Desactivar' : 'Activar'">
+                  <span class="toggle__thumb"></span>
+                </button>
+              </td>
+              <td data-label="Opciones">
+                <div class="actions">
+                  <button class="action-btn action-btn--edit"   (click)="openEdit(c)"      title="Editar">✏️</button>
+                  <button class="action-btn action-btn--delete" (click)="confirmDelete(c)" title="Eliminar">🗑️</button>
+                </div>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+
+</div>
+
+<!-- Modal crear / editar -->
+@if (showModal()) {
+  <div class="modal-backdrop" (click)="closeModal()">
+    <div class="modal-box" (click)="$event.stopPropagation()">
+
+      <div class="modal-box__header">
+        <h3 class="modal-box__title">{{ editingId() ? 'Editar categoría' : 'Crear categoría' }}</h3>
+        <button class="modal-box__close" (click)="closeModal()">✕</button>
+      </div>
+
+      <form [formGroup]="form" (ngSubmit)="save()" class="cat-form">
+
+        <div class="field-group">
+          <label class="field-group__label">Nombre <span class="required">*</span></label>
+          <input class="field-group__input" [class.field-group__input--error]="fieldError('name')"
+            type="text" placeholder="Ej: Bebidas"
+            [value]="form.get('name')!.value"
+            (input)="onNameInput($any($event.target).value)" />
+          @if (fieldError('name')) { <span class="field-error">{{ fieldError('name') }}</span> }
+        </div>
+
+        <div class="field-group">
+          <label class="field-group__label">Slug</label>
+          <input class="field-group__input" type="text" formControlName="slug" readonly />
+        </div>
+
+        <div class="field-group">
+          <label class="field-group__label">Descripción</label>
+          <textarea class="field-group__input field-group__textarea"
+            formControlName="description" placeholder="Descripción opcional" rows="3"></textarea>
+          @if (fieldError('description')) { <span class="field-error">{{ fieldError('description') }}</span> }
+        </div>
+
+        <div class="field-group">
+          <label class="field-group__label">Categoría padre</label>
+          <select class="field-group__input" formControlName="parent_id"
+            [attr.disabled]="activeList().length === 0 ? true : null">
+            <option [value]="null">Sin categoría padre</option>
+            @for (a of activeList(); track a.id) {
+              <option [value]="a.id">{{ a.name }}</option>
+            }
+          </select>
+          @if (activeList().length === 0) {
+            <span class="field-hint">No hay categorías activas para asignar como padre</span>
+          }
+        </div>
+
+        <div class="field-group">
+          <label class="field-group__label">Estado</label>
+          <div class="toggle-row">
+            <button type="button" class="toggle" [class.toggle--on]="form.get('is_active')!.value"
+              (click)="form.get('is_active')!.setValue(!form.get('is_active')!.value)">
+              <span class="toggle__thumb"></span>
+            </button>
+            <span class="toggle-label">{{ form.get('is_active')!.value ? 'Activa' : 'Inactiva' }}</span>
+          </div>
+        </div>
+
+        <div class="modal-box__actions">
+          <button type="button" class="btn btn--ghost" (click)="closeModal()">Cancelar</button>
+          <button type="submit" class="btn btn--primary" [disabled]="saving() || form.invalid">
+            @if (saving()) { <span class="btn-spinner"></span> } @else { Guardar }
+          </button>
+        </div>
+
+      </form>
+    </div>
+  </div>
+}
+
+<!-- Modal eliminar -->
+@if (toDelete()) {
+  <div class="modal-backdrop" (click)="cancelDelete()">
+    <div class="modal-box modal-box--sm" (click)="$event.stopPropagation()">
+      <p class="modal-box__icon">🗑️</p>
+      <h3 class="modal-box__title">¿Eliminar categoría?</h3>
+      <p class="modal-box__message">
+        ¿Estás seguro de que deseas eliminar <strong>{{ toDelete()!.name }}</strong>? Esta acción no se puede deshacer.
+      </p>
+      <div class="modal-box__actions">
+        <button class="btn btn--ghost" (click)="cancelDelete()">No, cancelar</button>
+        <button class="btn btn--danger" (click)="doDelete()">Sí, eliminar</button>
+      </div>
+    </div>
+  </div>
+}

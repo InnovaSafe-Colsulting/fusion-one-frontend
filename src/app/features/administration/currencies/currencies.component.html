@@ -1,0 +1,343 @@
+<div class="cur-page">
+
+  <div class="cur-page__header">
+    <h1 class="cur-page__title">Monedas</h1>
+    <p class="cur-page__subtitle">Gestiona las monedas y tasas de conversión del sistema</p>
+  </div>
+
+  <!-- Tabs -->
+  <div class="tabs">
+    <button class="tab" [class.tab--active]="activeTab() === 'currencies'" (click)="activeTab.set('currencies')">
+      Monedas
+    </button>
+    <button class="tab" [class.tab--active]="activeTab() === 'conversion'" (click)="activeTab.set('conversion')">
+      Conversión
+    </button>
+    <button class="tab" [class.tab--active]="activeTab() === 'rates'" (click)="activeTab.set('rates')">
+      Configuración tasa
+    </button>
+  </div>
+
+  <!-- ===== TAB 1: MONEDAS ===== -->
+  @if (activeTab() === 'currencies') {
+    <div class="tab-content">
+
+      <div class="tab-content__actions">
+        <button class="btn btn--primary" (click)="openCreate()"><span>＋</span> Crear moneda</button>
+      </div>
+
+      <!-- Formulario -->
+      @if (formMode()) {
+        <div class="form-card">
+          <h3 class="form-card__title">{{ formMode() === 'create' ? 'Crear moneda' : 'Editar moneda' }}</h3>
+          <form [formGroup]="form" (ngSubmit)="save()" class="cur-form">
+            <div class="form-grid">
+
+              <div class="field-group">
+                <label class="field-group__label">Nombre <span class="required">*</span></label>
+                <input class="field-group__input" [class.field-group__input--error]="fieldError('name')"
+                  formControlName="name" type="text" placeholder="Ej: Peso colombiano" />
+                @if (fieldError('name')) { <span class="field-error">{{ fieldError('name') }}</span> }
+              </div>
+
+              <div class="field-group">
+                <label class="field-group__label">Símbolo <span class="required">*</span></label>
+                <input class="field-group__input" [class.field-group__input--error]="fieldError('symbol')"
+                  formControlName="symbol" type="text" placeholder="Ej: $" />
+                @if (fieldError('symbol')) { <span class="field-error">{{ fieldError('symbol') }}</span> }
+              </div>
+
+              <div class="field-group">
+                <label class="field-group__label">Código <span class="required">*</span></label>
+                <input class="field-group__input" [class.field-group__input--error]="fieldError('code')"
+                  formControlName="code" type="text" placeholder="Ej: COP" />
+                @if (fieldError('code')) { <span class="field-error">{{ fieldError('code') }}</span> }
+              </div>
+
+              <div class="field-group">
+                <label class="field-group__label">Estado</label>
+                <div class="toggle-row">
+                  <button type="button" class="toggle" [class.toggle--on]="form.get('is_active')!.value"
+                    (click)="form.get('is_active')!.setValue(!form.get('is_active')!.value)">
+                    <span class="toggle__thumb"></span>
+                  </button>
+                  <span class="toggle-label">{{ form.get('is_active')!.value ? 'Activa' : 'Inactiva' }}</span>
+                </div>
+              </div>
+
+            </div>
+            <div class="form-footer">
+              <button type="button" class="btn btn--ghost" (click)="closeForm()">Cancelar</button>
+              <button type="submit" class="btn btn--primary" [disabled]="saving() || form.invalid">
+                @if (saving()) { <span class="btn-spinner"></span> } @else { Guardar }
+              </button>
+            </div>
+          </form>
+        </div>
+      }
+
+      <!-- Loading -->
+      @if (loading()) {
+        <div class="loading"><span class="loading__spinner"></span><p>Cargando monedas...</p></div>
+      }
+
+      <!-- Empty -->
+      @if (!loading() && currencies().length === 0) {
+        <div class="empty">
+          <span class="empty__icon">💱</span>
+          <p>No hay monedas creadas</p>
+        </div>
+      }
+
+      <!-- Tabla -->
+      @if (!loading() && currencies().length > 0) {
+        <div class="table-wrapper">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Nombre</th>
+                <th>Símbolo</th>
+                <th>Código</th>
+                <th>Estado</th>
+                <th>Opciones</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (c of currencies(); track c.id) {
+                <tr [class.row--default]="c.selected">
+                  <td data-label="Nombre">
+                    {{ c.name }}
+                    @if (c.selected) { <span class="badge badge--default">Principal</span> }
+                  </td>
+                  <td data-label="Símbolo"><span class="badge">{{ c.symbol ?? '—' }}</span></td>
+                  <td data-label="Código"><span class="badge badge--code">{{ c.code }}</span></td>
+                  <td data-label="Estado">
+                    <button class="toggle" [class.toggle--on]="c.is_active"
+                      [disabled]="togglingId() === c.id"
+                      (click)="toggleStatus(c)"
+                      [attr.aria-label]="c.is_active ? 'Desactivar' : 'Activar'">
+                      <span class="toggle__thumb"></span>
+                    </button>
+                  </td>
+                  <td data-label="Opciones">
+                    <div class="actions">
+                      <button class="action-btn action-btn--edit"   (click)="openEdit(c)"      title="Editar">✏️</button>
+                      <button class="action-btn action-btn--delete" (click)="confirmDelete(c)" title="Eliminar">🗑️</button>
+                      <button class="action-btn action-btn--select" (click)="setDefault(c)"    title="Establecer como principal"
+                        [class.action-btn--selected]="c.selected" [disabled]="c.selected">
+                        ⭐
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <p class="table-hint">⭐ La fila resaltada en vino tinto es la moneda principal del sistema</p>
+      }
+
+    </div>
+  }
+
+  <!-- ===== TAB 2: CONVERSIÓN ===== -->
+  @if (activeTab() === 'conversion') {
+    <div class="tab-content">
+
+      <div class="conversion-card">
+        <h3 class="conversion-card__title">Consultar tasas por moneda</h3>
+        <p class="conversion-card__hint">Selecciona una moneda para ver sus tasas de conversión configuradas</p>
+
+        <div class="field-group">
+          <label class="field-group__label">Moneda</label>
+          @if (loadingTypes()) {
+            <div class="select-loading">Cargando...</div>
+          } @else {
+            <select class="field-group__input" (change)="setFrom($any($event.target).value)">
+              <option value="">Todas las monedas</option>
+              @for (t of types(); track t.id) {
+                <option [value]="t.id">{{ t.name }} ({{ t.code }})</option>
+              }
+            </select>
+          }
+        </div>
+
+        @if (filteredRates().length === 0) {
+          <div class="conversion-empty">
+            <span>⚠️</span>
+            <p>
+              @if (fromCurrencyId()) {
+                No hay tasas configuradas para <strong>{{ selectedCurrency()?.name }}</strong>.
+                Ve a <strong>Configuración tasa</strong> para agregarlas.
+              } @else {
+                No hay tasas de conversión configuradas.
+              }
+            </p>
+          </div>
+        } @else {
+          <div class="rates-list">
+            @for (r of filteredRates(); track r.id) {
+              <div class="rate-item">
+                <span class="rate-item__currency">{{ r.currency?.code ?? r.currency_id }}</span>
+                <div class="rate-item__detail">
+                  <span class="rate-item__label">Tasa</span>
+                  <span class="rate-item__value">{{ r.rate }}</span>
+                </div>
+                <div class="rate-item__detail">
+                  <span class="rate-item__label">Desde</span>
+                  <span class="rate-item__value">{{ r.value_from_currency }}</span>
+                </div>
+                <div class="rate-item__detail">
+                  <span class="rate-item__label">Hasta</span>
+                  <span class="rate-item__value">{{ r.value_to_currency }}</span>
+                </div>
+              </div>
+            }
+          </div>
+        }
+      </div>
+
+    </div>
+  }
+
+  <!-- ===== TAB 3: CONFIGURACIÓN TASA ===== -->
+  @if (activeTab() === 'rates') {
+    <div class="tab-content">
+
+      <div class="rate-form-card">
+        <h3 class="rate-form-card__title">Agregar tasa de conversión</h3>
+
+        <form [formGroup]="rateForm" (ngSubmit)="saveRate()" class="rate-form">
+          <div class="form-grid form-grid--3">
+
+            <div class="field-group">
+              <label class="field-group__label">Moneda <span class="required">*</span></label>
+              <select class="field-group__input" formControlName="currency_id">
+                <option [value]="null">Seleccionar</option>
+                @for (t of types(); track t.id) {
+                  <option [value]="t.id">{{ t.name }} ({{ t.code }})</option>
+                }
+              </select>
+            </div>
+
+            <div class="field-group">
+              <label class="field-group__label">Tasa <span class="required">*</span></label>
+              <input class="field-group__input" type="number" step="0.000001" min="0.000001"
+                formControlName="rate" placeholder="Ej: 4200.50" />
+            </div>
+
+            <div class="field-group">
+              <label class="field-group__label">Valor desde <span class="required">*</span></label>
+              <input class="field-group__input" type="number" step="0.01" min="0"
+                formControlName="value_from_currency" placeholder="Ej: 1" />
+            </div>
+
+            <div class="field-group">
+              <label class="field-group__label">Valor hasta <span class="required">*</span></label>
+              <input class="field-group__input" type="number" step="0.01" min="0"
+                formControlName="value_to_currency" placeholder="Ej: 4200" />
+            </div>
+
+            <div class="field-group">
+              <label class="field-group__label">Estado</label>
+              <div class="toggle-row">
+                <button type="button" class="toggle" [class.toggle--on]="rateForm.get('is_active')!.value"
+                  (click)="rateForm.get('is_active')!.setValue(!rateForm.get('is_active')!.value)">
+                  <span class="toggle__thumb"></span>
+                </button>
+                <span class="toggle-label">{{ rateForm.get('is_active')!.value ? 'Activa' : 'Inactiva' }}</span>
+              </div>
+            </div>
+
+          </div>
+          <div class="form-footer">
+            <button type="submit" class="btn btn--primary" [disabled]="savingRate() || rateForm.invalid">
+              @if (savingRate()) { <span class="btn-spinner"></span> } @else { Guardar tasa }
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Lista de tasas -->
+      @if (loadingRates()) {
+        <div class="loading"><span class="loading__spinner"></span><p>Cargando tasas...</p></div>
+      }
+
+      @if (!loadingRates() && rates().length === 0) {
+        <div class="empty">
+          <span class="empty__icon">📉</span>
+          <p>No hay tasas de conversión configuradas</p>
+        </div>
+      }
+
+      @if (!loadingRates() && rates().length > 0) {
+        <div class="table-wrapper">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Moneda</th>
+                <th>Tasa</th>
+                <th>Desde</th>
+                <th>Hasta</th>
+                <th>Opciones</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (r of rates(); track r.id) {
+                <tr>
+                  <td data-label="Moneda">
+                    <span class="badge badge--code">{{ r.currency?.code ?? r.currency_id }}</span>
+                  </td>
+                  <td data-label="Tasa"><strong>{{ r.rate }}</strong></td>
+                  <td data-label="Desde">{{ r.value_from_currency }}</td>
+                  <td data-label="Hasta">{{ r.value_to_currency }}</td>
+                  <td data-label="Opciones">
+                    <div class="actions">
+                      <button class="action-btn action-btn--delete" (click)="confirmDeleteRate(r)" title="Eliminar">🗑️</button>
+                    </div>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+
+    </div>
+  }
+
+  <!-- Modal eliminar moneda -->
+  @if (toDelete()) {
+    <div class="modal-backdrop" (click)="cancelDelete()">
+      <div class="modal-box" (click)="$event.stopPropagation()">
+        <p class="modal-box__icon">🗑️</p>
+        <h3 class="modal-box__title">¿Eliminar moneda?</h3>
+        <p class="modal-box__message">
+          ¿Estás seguro de que deseas eliminar <strong>{{ toDelete()!.name }}</strong>? Esta acción no se puede deshacer.
+        </p>
+        <div class="modal-box__actions">
+          <button class="btn btn--ghost" (click)="cancelDelete()">No, cancelar</button>
+          <button class="btn btn--danger" (click)="doDelete()">Sí, eliminar</button>
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- Modal eliminar tasa -->
+  @if (toDeleteRate()) {
+    <div class="modal-backdrop" (click)="cancelDeleteRate()">
+      <div class="modal-box" (click)="$event.stopPropagation()">
+        <p class="modal-box__icon">🗑️</p>
+        <h3 class="modal-box__title">¿Eliminar tasa?</h3>
+        <p class="modal-box__message">
+          ¿Estás seguro de que deseas eliminar la tasa <strong>{{ rateLabel(toDeleteRate()!) }}</strong>?
+        </p>
+        <div class="modal-box__actions">
+          <button class="btn btn--ghost" (click)="cancelDeleteRate()">No, cancelar</button>
+          <button class="btn btn--danger" (click)="doDeleteRate()">Sí, eliminar</button>
+        </div>
+      </div>
+    </div>
+  }
+
+</div>

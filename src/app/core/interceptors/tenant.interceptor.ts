@@ -9,6 +9,6 @@ export const tenantInterceptor: HttpInterceptorFn = (req, next) => {
   if (!tenantId) return next(req);
 
   return next(req.clone({
-    setHeaders: { [environment.tenantHeader]: tenantId },
+    setHeaders: { [environment.tenantHeader]: String(tenantId) },
   }));
 };

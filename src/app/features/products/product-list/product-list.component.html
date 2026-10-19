@@ -1,0 +1,172 @@
+<div class="products-page">
+
+  <!-- Header -->
+  <div class="products-page__header">
+    <div>
+      <h1 class="products-page__title">Productos</h1>
+      <p class="products-page__subtitle">Gestiona el catálogo de productos</p>
+    </div>
+    <div class="header-actions">
+      <div class="import-area">
+        <button class="btn btn--ghost" (click)="downloadTemplate()" [disabled]="downloading()" title="Descargar plantilla Excel">
+          @if (downloading()) { <span class="btn-spinner btn-spinner--dark"></span> } @else { 📅 }
+          Descargar plantilla
+        </button>
+        <label class="btn btn--ghost import-label" [class.import-label--loading]="importing()">
+          📂 Seleccionar Excel
+          <input id="bulk-file-input" type="file" accept=".xlsx,.xls" (change)="onFileSelected($event)" [disabled]="importing()" hidden />
+        </label>
+        @if (selectedFile()) {
+          <span class="import-filename">{{ selectedFile()!.name }}</span>
+          <button class="btn btn--ghost import-clear" (click)="clearSelectedFile()" title="Quitar archivo">✕</button>
+          <button class="btn btn--primary" (click)="submitImport()" [disabled]="importing()">
+            @if (importing()) { <span class="btn-spinner"></span> Importando... } @else { ↑ Enviar }
+          </button>
+        }
+        @if (fileError()) {
+          <span class="import-file-error">⚠️ {{ fileError() }}</span>
+        }
+      </div>
+      <button class="btn btn--primary" (click)="goCreate()">
+        <span>＋</span> Crear producto
+      </button>
+    </div>
+  </div>
+
+  <!-- Filtros -->
+  <div class="filters">
+    <input
+      class="filters__input"
+      type="text"
+      placeholder="Buscar por nombre, SKU o código de barras..."
+      [ngModel]="filterText()"
+      (ngModelChange)="onTextInput($event)" />
+    <select class="filters__select" [ngModel]="filterCategoryId()" (ngModelChange)="filterCategoryId.set($event || null); onSelectChange()">
+      <option [ngValue]="null">Todas las categorías</option>
+      @for (cat of categories(); track cat.id) {
+        <option [ngValue]="cat.id">{{ cat.name }}</option>
+      }
+    </select>
+    <select class="filters__select" [ngModel]="filterTypeId()" (ngModelChange)="filterTypeId.set($event || null); onSelectChange()">
+      <option [ngValue]="null">Todos los tipos</option>
+      @for (type of productTypes(); track type.id) {
+        <option [ngValue]="type.id">{{ type.name }}</option>
+      }
+    </select>
+    @if (filterText() || filterCategoryId() || filterTypeId()) {
+      <button class="btn btn--ghost" (click)="clearFilters()">✕ Limpiar</button>
+    }
+  </div>
+
+  <!-- Loading -->
+  @if (loading()) {
+    <div class="products-loading">
+      <span class="products-loading__spinner"></span>
+      <p>Cargando productos...</p>
+    </div>
+  }
+
+  <!-- Empty -->
+  @if (!loading() && products().length === 0) {
+    <div class="products-empty">
+      <span class="products-empty__icon">📦</span>
+      <p>{{ filterText() || filterCategoryId() || filterTypeId() ? 'No hay resultados para los filtros aplicados' : 'No hay productos para mostrar' }}</p>
+      @if (!filterText() && !filterCategoryId() && !filterTypeId()) {
+        <button class="btn btn--primary" (click)="goCreate()">Crear primer producto</button>
+      }
+    </div>
+  }
+
+  <!-- Tabla desktop -->
+  @if (!loading() && products().length > 0) {
+    <div class="table-wrapper">
+      <table class="products-table">
+        <thead>
+          <tr>
+            <th>Nombre</th>
+            <th>Categoría</th>
+            <th>SKU</th>
+            <th>Tipo</th>
+            <th>Costo</th>
+            <th>Precio venta</th>
+            <th>Estado</th>
+            <th>Opciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (product of products(); track product.id) {
+            <tr>
+              <td data-label="Nombre">{{ product.name }}</td>
+              <td data-label="Categoría">{{ product.category_name }}</td>
+              <td data-label="SKU">{{ product.sku }}</td>
+              <td data-label="Tipo">{{ product.product_type_name }}</td>
+              <td data-label="Costo">${{ product.cost }}</td>
+              <td data-label="Precio venta">${{ product.price }}</td>
+              <td data-label="Estado">
+                <button
+                  class="toggle"
+                  [class.toggle--on]="product.is_active"
+                  (click)="toggleStatus(product)"
+                  [attr.aria-label]="product.is_active ? 'Desactivar' : 'Activar'">
+                  <span class="toggle__thumb"></span>
+                </button>
+              </td>
+              <td data-label="Opciones">
+                <div class="actions">
+                  <button class="action-btn action-btn--edit" (click)="goEdit(product.id)" title="Editar">
+                    ✏️
+                  </button>
+                  <button class="action-btn action-btn--delete" (click)="confirmDelete(product)" title="Eliminar">
+                    🗑️
+                  </button>
+                </div>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Paginación -->
+    <div class="pagination">
+      <span class="pagination__info">Mostrando {{ fromRecord() }}–{{ toRecord() }} de {{ total() }} productos</span>
+      <div class="pagination__controls">
+        <button class="page-btn" (click)="goToPage(1)" [disabled]="currentPage() === 1" title="Primera">«</button>
+        <button class="page-btn" (click)="goToPage(currentPage() - 1)" [disabled]="currentPage() === 1" title="Anterior">‹</button>
+        @for (p of pages(); track p) {
+          <button class="page-btn" [class.page-btn--active]="p === currentPage()" (click)="goToPage(p)">{{ p }}</button>
+        }
+        <button class="page-btn" (click)="goToPage(currentPage() + 1)" [disabled]="currentPage() === lastPage()" title="Siguiente">›</button>
+        <button class="page-btn" (click)="goToPage(lastPage())" [disabled]="currentPage() === lastPage()" title="Última">»</button>
+      </div>
+    </div>
+  }
+
+  <!-- Modal confirmar borrado -->
+  @if (productToDelete()) {
+    <div class="modal-backdrop" (click)="cancelDelete()">
+      <div class="modal-box" (click)="$event.stopPropagation()">
+        <p class="modal-box__icon">🗑️</p>
+        <h3 class="modal-box__title">¿Eliminar producto?</h3>
+        <p class="modal-box__message">
+          ¿Estás seguro de que deseas eliminar <strong>{{ productToDelete()!.name }}</strong>? Esta acción no se puede deshacer.
+        </p>
+        <div class="modal-box__actions">
+          <button class="btn btn--ghost" (click)="cancelDelete()">No, cancelar</button>
+          <button class="btn btn--danger" (click)="doDelete()">Sí, eliminar</button>
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- Toast importación -->
+  @if (toast()) {
+    <div class="import-toast">
+      <span class="import-toast__icon">✅</span>
+      <p class="import-toast__msg">{{ toast() }}</p>
+      <button class="import-toast__close" (click)="closeToast()">✕</button>
+      <span class="import-toast__bar"></span>
+    </div>
+  }
+
+</div>

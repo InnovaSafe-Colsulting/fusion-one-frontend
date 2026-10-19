@@ -175,6 +175,16 @@
 
     option { background: $color-bg-base; }
   }
+
+  &__readonly {
+    background: $color-bg-overlay;
+    border: 1px solid $color-border;
+    border-radius: $radius-md;
+    padding: $spacing-sm $spacing-md;
+    color: $color-text-secondary;
+    font-size: $font-size-base;
+    cursor: default;
+  }
 }
 
 // Footer

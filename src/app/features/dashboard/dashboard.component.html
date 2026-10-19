@@ -102,12 +102,12 @@
             <span class="alert-item__icon alert-item__icon--{{ getAlertColor(a.severity) }}">{{ getAlertIcon(a.severity) }}</span>
             <div>
               <p class="alert-item__title">{{ a.label }}</p>
-              <p class="alert-item__desc">Ver detalles del sistema</p>
-              <a class="alert-item__link">Ver detalles</a>
+              <p class="alert-item__desc">{{ alertsForType(a.type).length }} alerta(s) activa(s)</p>
+              <a class="alert-item__link" (click)="openAlerts(a.type)">Ver detalles</a>
             </div>
           </div>
         }
-        <a class="alerts-card__all" (click)="openAlerts()">Ver todas las alertas</a>
+        <a class="alerts-card__all" (click)="openAlerts(null)">Ver todas las alertas</a>
       </div>
     </div>
 
@@ -122,6 +122,25 @@
         <h3 class="card__title">Inventario crítico</h3>
         <a class="card__link" (click)="openInventory()">Ver todo</a>
       </div>
+      @if (expirationAlerts().length > 0) {
+        <div class="expired-alerts">
+          @for (lot of expirationAlerts(); track lot.id) {
+            <div class="expired-alert-item">
+              <span class="expired-alert-item__icon">⚠</span>
+              <div class="expired-alert-item__info">
+                <p class="expired-alert-item__name">{{ lot.product_name }} — Lote {{ lot.lot_number }}</p>
+                <p class="expired-alert-item__detail">
+                  {{ lot.expiration_flag === 'expired' ? 'Vencido el' : 'Vence el' }}
+                  {{ lot.expiration_date | date:'dd/MM/yyyy' }}
+                </p>
+              </div>
+              <span class="badge" [class.badge--danger]="lot.expiration_flag === 'expired'" [class.badge--warning]="lot.expiration_flag === 'expires_30'">
+                {{ lot.expiration_flag === 'expired' ? 'Vencido' : 'Vence pronto' }}
+              </span>
+            </div>
+          }
+        </div>
+      }
       @if (criticalInventoryPreview().length === 0) {
         <p class="empty-state">No hay productos en estado crítico</p>
       } @else {
@@ -228,6 +247,25 @@
         <h3 class="order-modal__title">Inventario crítico completo</h3>
         <button class="order-modal__close" (click)="closeInventory()">&#x2715;</button>
       </div>
+      @if (expirationAlerts().length > 0) {
+        <div class="expired-alerts">
+          @for (lot of expirationAlerts(); track lot.id) {
+            <div class="expired-alert-item">
+              <span class="expired-alert-item__icon">⚠</span>
+              <div class="expired-alert-item__info">
+                <p class="expired-alert-item__name">{{ lot.product_name }} — Lote {{ lot.lot_number }}</p>
+                <p class="expired-alert-item__detail">
+                  {{ lot.expiration_flag === 'expired' ? 'Vencido el' : 'Vence el' }}
+                  {{ lot.expiration_date | date:'dd/MM/yyyy' }}
+                </p>
+              </div>
+              <span class="badge" [class.badge--danger]="lot.expiration_flag === 'expired'" [class.badge--warning]="lot.expiration_flag === 'expires_30'">
+                {{ lot.expiration_flag === 'expired' ? 'Vencido' : 'Vence pronto' }}
+              </span>
+            </div>
+          }
+        </div>
+      }
       @if (criticalInventory().length === 0) {
         <p class="empty-state">No hay productos en estado crítico</p>
       } @else {
@@ -252,22 +290,86 @@
 <!-- Modal todas las alertas -->
 @if (showAllAlerts()) {
   <div class="order-modal-backdrop" (click)="closeAlerts()">
-    <div class="order-modal" (click)="$event.stopPropagation()">
+    <div class="order-modal order-modal--wide" (click)="$event.stopPropagation()">
       <div class="order-modal__header">
-        <h3 class="order-modal__title">Todas las alertas</h3>
-        <button class="order-modal__close" (click)="closeAlerts()">&#x2715;</button>
+        <h3 class="order-modal__title">
+          @if (selectedAlertType()) { {{ getAlertDetailTitle(selectedAlertType()!) }} }
+          @else { Todas las alertas }
+        </h3>
+        <div style="display:flex;gap:8px;align-items:center">
+          @if (selectedAlertType()) {
+            <a class="alert-item__link" (click)="selectedAlertType.set(null)">← Volver</a>
+          }
+          <button class="order-modal__close" (click)="closeAlerts()">&#x2715;</button>
+        </div>
       </div>
-      <div class="order-modal__items">
-        @for (a of alertTypes(); track a.type) {
-          <div class="order-modal__item">
-            <span class="alert-item__icon alert-item__icon--{{ getAlertColor(a.severity) }}">{{ getAlertIcon(a.severity) }}</span>
-            <div class="order-modal__item-info">
-              <span class="order-modal__item-name">{{ a.label }}</span>
-              <span class="order-modal__item-notes">{{ a.severity }}</span>
+
+      @if (selectedAlertType() === null) {
+        @if (alertTypes().length === 0) {
+          <p class="empty-state">No hay tipos de alertas disponibles</p>
+        } @else {
+          @for (t of alertTypes(); track t.type) {
+            <div class="alert-group">
+              <div class="alert-group__header">
+                <span class="alert-item__icon alert-item__icon--{{ getAlertColor(t.severity) }}">{{ getAlertIcon(t.severity) }}</span>
+                <span class="alert-group__title">{{ t.label }}</span>
+                <a class="alert-item__link" style="margin-left:auto" (click)="selectedAlertType.set(t.type)">Ver detalles</a>
+              </div>
             </div>
+          }
+        }
+      } @else if (selectedAlertType() === 'CRITICAL_INVENTORY') {
+        @if (criticalInventory().length === 0) {
+          <p class="empty-state">No hay productos en inventario crítico</p>
+        } @else {
+          <div class="inventory-list">
+            @for (item of criticalInventory(); track item.product_id) {
+              <div class="inventory-item">
+                <div class="inventory-item__info">
+                  <p class="inventory-item__name">{{ item.product }}</p>
+                  <p class="inventory-item__detail">Stock: {{ item.quantity }} &nbsp; Mínimo: {{ item.min_stock }} &nbsp; {{ item.warehouse }}</p>
+                </div>
+                <span class="badge" [class.badge--danger]="item.is_critical" [class.badge--warning]="!item.is_critical">
+                  {{ item.is_critical ? 'Crítico' : 'En límite' }}
+                </span>
+              </div>
+            }
           </div>
         }
-      </div>
+      } @else if (selectedAlertType() === 'PRODUCT_NEAR_EXPIRY') {
+        @if (expirationAlerts().length === 0) {
+          <p class="empty-state">No hay productos próximos a vencer</p>
+        } @else {
+          <div class="expired-alerts">
+            @for (lot of expirationAlerts(); track lot.id) {
+              <div class="expired-alert-item">
+                <span class="expired-alert-item__icon">⚠</span>
+                <div class="expired-alert-item__info">
+                  <p class="expired-alert-item__name">{{ lot.product_name }} — Lote {{ lot.lot_number }}</p>
+                  <p class="expired-alert-item__detail">
+                    {{ lot.expiration_flag === 'expired' ? 'Vencido el' : 'Vence el' }}
+                    {{ lot.expiration_date | date:'dd/MM/yyyy' }}
+                  </p>
+                </div>
+                <span class="badge" [class.badge--danger]="lot.expiration_flag === 'expired'" [class.badge--warning]="lot.expiration_flag === 'expires_30'">
+                  {{ lot.expiration_flag === 'expired' ? 'Vencido' : 'Vence pronto' }}
+                </span>
+              </div>
+            }
+          </div>
+        }
+      } @else {
+        @if (alertsForType(selectedAlertType()!).length === 0) {
+          <p class="empty-state">No hay alertas activas para este tipo</p>
+        } @else {
+          @for (a of alertsForType(selectedAlertType()!); track a.id) {
+            <div class="alert-group__item">
+              <p class="alert-group__message">{{ a.message }}</p>
+              <span class="alert-group__time">{{ a.created_at | date:'dd/MM/yyyy HH:mm' }}</span>
+            </div>
+          }
+        }
+      }
     </div>
   </div>
 }

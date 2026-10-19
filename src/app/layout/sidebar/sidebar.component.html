@@ -45,16 +45,21 @@
                 </a>
               } @else {
                 <div class="nav-submenu__group">
-                  <span class="nav-submenu__group-label">{{ child.name }}</span>
-                  @for (sub of child.children; track sub.id) {
-                    <a
-                      class="nav-submenu__item nav-submenu__item--nested"
-                      [class.nav-submenu__item--active]="isActive(sub.slug)"
-                      [routerLink]="getRoute(sub.slug)"
-                      (click)="selectSlug(sub.slug)"
-                    >
-                      {{ sub.name }}
-                    </a>
+                  <button class="nav-submenu__group-label" (click)="expandedGroup.update(v => v === child.id ? null : child.id)">
+                    <span>{{ child.name }}</span>
+                    <span class="nav-submenu__group-arrow">{{ expandedGroup() === child.id ? '▾' : '›' }}</span>
+                  </button>
+                  @if (expandedGroup() === child.id) {
+                    @for (sub of child.children; track sub.id) {
+                      <a
+                        class="nav-submenu__item nav-submenu__item--nested"
+                        [class.nav-submenu__item--active]="isActive(sub.slug)"
+                        [routerLink]="getRoute(sub.slug)"
+                        (click)="selectSlug(sub.slug)"
+                      >
+                        {{ sub.name }}
+                      </a>
+                    }
                   }
                 </div>
               }

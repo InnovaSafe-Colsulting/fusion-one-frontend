@@ -1,0 +1,297 @@
+<div class="permissions-page">
+
+  <div class="permissions-page__header">
+    <div>
+      <h1 class="permissions-page__title">Permisos</h1>
+      <p class="permissions-page__subtitle">Gestiona los permisos y su asignación por rol y módulo</p>
+    </div>
+  </div>
+
+  <!-- Tabs -->
+  <div class="tabs">
+    <button class="tab" [class.tab--active]="activeTab() === 'permissions'" (click)="activeTab.set('permissions')">
+      Permisos
+    </button>
+    <button class="tab" [class.tab--active]="activeTab() === 'assigned'" (click)="activeTab.set('assigned')">
+      Permisos asignados
+    </button>
+  </div>
+
+  <!-- ===== TAB 1: PERMISOS ===== -->
+  @if (activeTab() === 'permissions') {
+    <div class="tab-content">
+
+      <div class="tab-content__actions">
+        <button class="btn btn--primary" (click)="openCreate()"><span>＋</span> Crear permiso</button>
+      </div>
+
+      <!-- Formulario crear/editar -->
+      @if (formMode()) {
+        <div class="form-card">
+          <h3 class="form-card__title">{{ formMode() === 'create' ? 'Crear permiso' : 'Editar permiso' }}</h3>
+          <form [formGroup]="permForm" (ngSubmit)="savePerm()" class="perm-form">
+            <div class="form-grid">
+
+              <div class="field-group">
+                <label class="field-group__label">Nombre <span class="required">*</span></label>
+                <input class="field-group__input" [class.field-group__input--error]="fieldError('name')"
+                  formControlName="name" type="text" placeholder="Ej: Crear" />
+                @if (fieldError('name')) { <span class="field-error">{{ fieldError('name') }}</span> }
+              </div>
+
+              <div class="field-group">
+                <label class="field-group__label">Acción <span class="slug-hint">(generada automáticamente)</span></label>
+                <input class="field-group__input field-group__input--disabled"
+                  formControlName="action" type="text" readonly />
+                @if (fieldError('action')) { <span class="field-error">{{ fieldError('action') }}</span> }
+              </div>
+
+              <div class="field-group field-group--full">
+                <label class="field-group__label">Descripción</label>
+                <input class="field-group__input" [class.field-group__input--error]="fieldError('description')"
+                  formControlName="description" type="text" placeholder="Descripción del permiso" />
+                @if (fieldError('description')) { <span class="field-error">{{ fieldError('description') }}</span> }
+              </div>
+
+              <div class="field-group">
+                <label class="field-group__label">Estado</label>
+                <div class="toggle-row">
+                  <button type="button" class="toggle" [class.toggle--on]="permForm.get('is_active')!.value"
+                    (click)="permForm.get('is_active')!.setValue(!permForm.get('is_active')!.value)">
+                    <span class="toggle__thumb"></span>
+                  </button>
+                  <span class="toggle-label">{{ permForm.get('is_active')!.value ? 'Activo' : 'Inactivo' }}</span>
+                </div>
+              </div>
+
+            </div>
+            <div class="form-footer">
+              <button type="button" class="btn btn--ghost" (click)="closeForm()">Cancelar</button>
+              <button type="submit" class="btn btn--primary" [disabled]="savingPerm() || permForm.invalid">
+                @if (savingPerm()) { <span class="btn-spinner"></span> } @else { Guardar }
+              </button>
+            </div>
+          </form>
+        </div>
+      }
+
+      <!-- Tabla -->
+      @if (loadingPerms()) {
+        <div class="loading"><span class="loading__spinner"></span><p>Cargando permisos...</p></div>
+      }
+
+      @if (!loadingPerms() && permissions().length === 0) {
+        <div class="empty"><span class="empty__icon">🔒</span><p>No hay permisos registrados</p></div>
+      }
+
+      @if (!loadingPerms() && permissions().length > 0) {
+        <div class="table-wrapper">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Nombre</th>
+                <th>Acción</th>
+                <th>Estado</th>
+                <th>Opciones</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (p of permissions(); track p.id) {
+                <tr>
+                  <td data-label="Nombre">{{ p.name }}</td>
+                  <td data-label="Acción"><span class="badge">{{ p.action }}</span></td>
+                  <td data-label="Estado">
+                    <button class="toggle" [class.toggle--on]="p.is_active" (click)="togglePermStatus(p)"
+                      [attr.aria-label]="p.is_active ? 'Desactivar' : 'Activar'">
+                      <span class="toggle__thumb"></span>
+                    </button>
+                  </td>
+                  <td data-label="Opciones">
+                    <div class="actions">
+                      <button class="action-btn action-btn--edit" (click)="openEdit(p)" title="Editar">✏️</button>
+                      <button class="action-btn action-btn--delete" (click)="confirmDeletePerm(p)" title="Eliminar">🗑️</button>
+                    </div>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+
+    </div>
+  }
+
+  <!-- ===== TAB 2: PERMISOS ASIGNADOS ===== -->
+  @if (activeTab() === 'assigned') {
+    <div class="tab-content">
+
+      <div class="assign-filters">
+        <div class="field-group">
+          <label class="field-group__label">Rol</label>
+          <select class="field-group__input" (change)="onRoleChange($event)">
+            <option value="">Seleccionar rol</option>
+            @for (role of roles(); track role.id) {
+              <option [value]="role.id">{{ role.name }}</option>
+            }
+          </select>
+        </div>
+
+        <div class="field-group">
+          <label class="field-group__label">Módulo</label>
+          <select class="field-group__input" (change)="onModuleChange($event)">
+            <option value="">Seleccionar módulo</option>
+            @for (mod of modules(); track mod.id) {
+              <option [value]="mod.id">{{ mod.name }}</option>
+            }
+          </select>
+        </div>
+      </div>
+
+      <!-- Tabla permisos asignados -->
+      @if (loadingModAssigned()) {
+        <div class="loading"><span class="loading__spinner"></span><p>Cargando permisos asignados...</p></div>
+      } @else if (moduleAssigned().length > 0) {
+        <div class="table-wrapper">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Módulo</th>
+                <th>Rol</th>
+                <th>Permiso</th>
+                <th>Acción</th>
+                <th>Opciones</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (rp of moduleAssigned(); track rp.id) {
+                <tr>
+                  <td data-label="Módulo">{{ rp.module?.name }}</td>
+                  <td data-label="Rol">{{ rp.role?.name }}</td>
+                  <td data-label="Permiso">{{ rp.permission?.name }}</td>
+                  <td data-label="Acción"><span class="badge">{{ rp.permission?.action }}</span></td>
+                  <td data-label="Opciones">
+                    <button class="action-btn action-btn--delete" (click)="confirmDeleteRp(rp)" title="Eliminar">🗑️</button>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        <div class="empty">
+          <span class="empty__icon">🔐</span>
+          <p>No hay permisos asignados.</p>
+        </div>
+      }
+
+      @if (!loadingAssign() && selectedRoleId() && selectedModId()) {
+        <div class="assign-card">
+          <h3 class="assign-card__title">Permisos disponibles</h3>
+
+          @if (permissions().length === 0) {
+            <p class="assign-card__empty">No hay permisos disponibles.</p>
+          } @else {
+            <div class="checkbox-list">
+              <label class="checkbox-item checkbox-item--all">
+                <input type="checkbox" [checked]="allChecked()" (change)="toggleAll()" />
+                <span class="checkbox-item__name"><strong>Seleccionar todos</strong></span>
+              </label>
+              @for (p of permissions(); track p.id) {
+                <label class="checkbox-item">
+                  <input type="checkbox" [checked]="isChecked(p.id)" (change)="toggleCheck(p.id)" />
+                  <span class="checkbox-item__name">{{ p.name }}</span>
+                  <span class="badge">{{ p.action }}</span>
+                </label>
+              }
+            </div>
+
+            <div class="assign-footer">
+              <button class="btn btn--primary" [disabled]="savingAssign()" (click)="saveAssigned()">
+                @if (savingAssign()) { <span class="btn-spinner"></span> } @else { Guardar permisos }
+              </button>
+            </div>
+          }
+        </div>
+      }
+
+      @if (savedAssignment() && (!selectedRoleId() || !selectedModId())) {
+        <div class="saved-banner">
+          <span>✅ Permisos guardados para <strong>{{ savedAssignment()!.role?.name }}</strong> — <strong>{{ savedAssignment()!.module?.name }}</strong></span>
+          <button class="btn btn--ghost" (click)="showAssignedModal.set(true)">Ver permisos asignados</button>
+        </div>
+      }
+
+      @if (!selectedRoleId() || !selectedModId()) {
+        <div class="assign-hint">
+          <span class="empty__icon">🔐</span>
+          <p>Selecciona un rol y un módulo para gestionar los permisos asignados.</p>
+        </div>
+      }
+
+    </div>
+  }
+
+  <!-- Modal permisos asignados guardados -->
+  @if (showAssignedModal() && savedAssignment()) {
+    <div class="modal-backdrop" (click)="showAssignedModal.set(false)">
+      <div class="modal-box modal-box--wide" (click)="$event.stopPropagation()">
+        <p class="modal-box__icon">🔐</p>
+        <h3 class="modal-box__title">Permisos asignados</h3>
+        <p class="modal-box__subtitle">
+          <strong>{{ savedAssignment()!.role?.name }}</strong> &mdash; <strong>{{ savedAssignment()!.module?.name }}</strong>
+        </p>
+        @if (savedAssignment()!.perms.length === 0) {
+          <p class="modal-box__message">No se asignaron permisos.</p>
+        } @else {
+          <div class="modal-perm-list">
+            @for (p of savedAssignment()!.perms; track p.id) {
+              <div class="modal-perm-item">
+                <span class="modal-perm-item__name">{{ p.name }}</span>
+                <span class="badge">{{ p.action }}</span>
+              </div>
+            }
+          </div>
+        }
+        <div class="modal-box__actions">
+          <button class="btn btn--primary" (click)="showAssignedModal.set(false)">Cerrar</button>
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- Modal eliminar permiso asignado -->
+  @if (rpToDelete()) {
+    <div class="modal-backdrop" (click)="cancelDeleteRp()">
+      <div class="modal-box" (click)="$event.stopPropagation()">
+        <p class="modal-box__icon">🗑️</p>
+        <h3 class="modal-box__title">¿Eliminar permiso asignado?</h3>
+        <p class="modal-box__message">
+          ¿Estás seguro de que deseas eliminar el permiso <strong>{{ rpToDelete()!.permission?.name }}</strong> del rol <strong>{{ rpToDelete()!.role?.name }}</strong>?
+        </p>
+        <div class="modal-box__actions">
+          <button class="btn btn--ghost" (click)="cancelDeleteRp()">No, cancelar</button>
+          <button class="btn btn--danger" (click)="doDeleteRp()">Sí, eliminar</button>
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- Modal eliminar permiso -->
+  @if (permToDelete()) {
+    <div class="modal-backdrop" (click)="cancelDeletePerm()">
+      <div class="modal-box" (click)="$event.stopPropagation()">
+        <p class="modal-box__icon">🗑️</p>
+        <h3 class="modal-box__title">¿Eliminar permiso?</h3>
+        <p class="modal-box__message">
+          ¿Estás seguro de que deseas eliminar el permiso <strong>{{ permToDelete()!.name }}</strong>? Esta acción no se puede deshacer.
+        </p>
+        <div class="modal-box__actions">
+          <button class="btn btn--ghost" (click)="cancelDeletePerm()">No, cancelar</button>
+          <button class="btn btn--danger" (click)="doDeletePerm()">Sí, eliminar</button>
+        </div>
+      </div>
+    </div>
+  }
+
+</div>

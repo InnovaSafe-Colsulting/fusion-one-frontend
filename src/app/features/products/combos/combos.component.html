@@ -1,0 +1,226 @@
+<div class="combos-page">
+
+  <!-- Header -->
+  <div class="combos-page__header">
+    <div>
+      <h1 class="combos-page__title">Combos</h1>
+      <p class="combos-page__subtitle">Gestiona los combos de productos</p>
+    </div>
+  </div>
+
+  <!-- Toolbar -->
+  <div class="toolbar">
+    <input class="filters__input" type="text" placeholder="Buscar por nombre..."
+      [ngModel]="filterText()" (ngModelChange)="onTextInput($event)" />
+    <button class="btn btn--primary" (click)="openCreate()">
+      <span>＋</span> Crear combo
+    </button>
+  </div>
+
+  <!-- Loading -->
+  @if (loading()) {
+    <div class="loading">
+      <span class="loading__spinner"></span>
+      <p>Cargando combos...</p>
+    </div>
+  }
+
+  <!-- Empty -->
+  @if (!loading() && combos().length === 0) {
+    <div class="empty">
+      <span class="empty__icon">🍱</span>
+      <p>{{ filterText() ? 'No hay resultados para la búsqueda' : 'No hay combos creados' }}</p>
+    </div>
+  }
+
+  <!-- Table -->
+  @if (!loading() && combos().length > 0) {
+    <div class="table-wrapper">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Nombre</th>
+            <th>Descripción</th>
+            <th>Precio</th>
+            <th>Productos</th>
+            <th>Estado</th>
+            <th>Opciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (combo of combos(); track combo.id) {
+            <tr>
+              <td data-label="Nombre"><strong>{{ combo.name }}</strong></td>
+              <td data-label="Descripción">
+                <span class="text-muted">{{ combo.description || '—' }}</span>
+              </td>
+              <td data-label="Precio">
+                <span class="price-badge">${{ (+combo.price).toFixed(2) }}</span>
+              </td>
+              <td data-label="Productos">
+                @if (combo.items?.length) {
+                  <ul class="items-list">
+                    @for (item of combo.items; track item.id) {
+                      <li>
+                        <span class="items-list__dot"></span>
+                        <span class="items-list__name">{{ item.product?.name ?? 'Producto #' + item.product_id }}</span>
+                        <span class="items-list__qty">× {{ item.quantity }}</span>
+                      </li>
+                    }
+                  </ul>
+                } @else {
+                  <span class="items-badge">🍱 {{ combo.items_count ?? 0 }} producto{{ (combo.items_count ?? 0) !== 1 ? 's' : '' }}</span>
+                }
+              </td>
+              <td data-label="Estado">
+                <button class="toggle" [class.toggle--on]="combo.is_active"
+                  [disabled]="togglingId() === combo.id"
+                  (click)="toggleStatus(combo)"
+                  [attr.aria-label]="combo.is_active ? 'Desactivar' : 'Activar'">
+                  <span class="toggle__thumb"></span>
+                </button>
+              </td>
+              <td data-label="Opciones">
+                <div class="actions">
+                  <button class="action-btn action-btn--edit"   (click)="openEdit(combo)"      title="Editar">✏️</button>
+                  <button class="action-btn action-btn--delete" (click)="confirmDelete(combo)" title="Eliminar">🗑️</button>
+                </div>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Pagination -->
+    <div class="pagination">
+      <span class="pagination__info">Mostrando {{ from() }}–{{ to() }} de {{ total() }} combos</span>
+      <div class="pagination__controls">
+        <button class="page-btn" (click)="goToPage(1)"                [disabled]="currentPage() === 1"         title="Primera">«</button>
+        <button class="page-btn" (click)="goToPage(currentPage() - 1)" [disabled]="currentPage() === 1"        title="Anterior">‹</button>
+        @for (p of pages(); track p) {
+          <button class="page-btn" [class.page-btn--active]="p === currentPage()" (click)="goToPage(p)">{{ p }}</button>
+        }
+        <button class="page-btn" (click)="goToPage(currentPage() + 1)" [disabled]="currentPage() === lastPage()" title="Siguiente">›</button>
+        <button class="page-btn" (click)="goToPage(lastPage())"         [disabled]="currentPage() === lastPage()" title="Última">»</button>
+      </div>
+    </div>
+  }
+
+</div>
+
+<!-- ═══ Modal Combo ═══ -->
+@if (showModal()) {
+  <div class="modal-backdrop" (click)="closeModal()">
+    <div class="modal-box modal-box--lg" (click)="$event.stopPropagation()">
+      <div class="modal-box__header">
+        <h3 class="modal-box__title">{{ editingId() ? 'Editar combo' : 'Crear combo' }}</h3>
+        <button class="modal-box__close" (click)="closeModal()">✕</button>
+      </div>
+
+      <form [formGroup]="form" (ngSubmit)="save()" class="modal-form">
+
+        <!-- Nombre + Precio -->
+        <div class="form-row">
+          <div class="field-group">
+            <label class="field-group__label">Nombre <span class="required">*</span></label>
+            <input class="field-group__input" [class.field-group__input--error]="fieldError('name')"
+              type="text" placeholder="Ej: Combo Familiar" formControlName="name" />
+            @if (fieldError('name')) { <span class="field-error">{{ fieldError('name') }}</span> }
+          </div>
+          <div class="field-group">
+            <label class="field-group__label">Precio <span class="required">*</span></label>
+            <input class="field-group__input" [class.field-group__input--error]="fieldError('price')"
+              type="number" min="0" step="0.01" placeholder="0.00" formControlName="price" />
+            @if (fieldError('price')) { <span class="field-error">{{ fieldError('price') }}</span> }
+          </div>
+        </div>
+
+        <!-- Descripción -->
+        <div class="field-group">
+          <label class="field-group__label">Descripción</label>
+          <textarea class="field-group__input field-group__textarea"
+            formControlName="description" placeholder="Descripción opcional" rows="2"></textarea>
+          @if (fieldError('description')) { <span class="field-error">{{ fieldError('description') }}</span> }
+        </div>
+
+        <!-- Estado -->
+        <div class="field-group">
+          <label class="field-group__label">Estado</label>
+          <div class="toggle-row">
+            <button type="button" class="toggle" [class.toggle--on]="form.get('is_active')!.value"
+              (click)="form.get('is_active')!.setValue(!form.get('is_active')!.value)">
+              <span class="toggle__thumb"></span>
+            </button>
+            <span class="toggle-label">{{ form.get('is_active')!.value ? 'Activo' : 'Inactivo' }}</span>
+          </div>
+        </div>
+
+        <!-- Items -->
+        <div class="items-section">
+          <div class="items-section__header">
+            <span class="field-group__label">Productos del combo <span class="required">*</span></span>
+            <button type="button" class="btn btn--ghost btn--sm" (click)="addItem()">＋ Agregar</button>
+          </div>
+
+          @if (fieldError('items')) {
+            <span class="field-error">{{ fieldError('items') }}</span>
+          }
+
+          <div class="items-table">
+            <div class="items-table__head">
+              <span>Producto</span>
+              <span>Cantidad</span>
+              <span></span>
+            </div>
+            @for (row of items.controls; track $index) {
+              <div class="items-table__row" [formGroup]="$any(row)">
+                <select class="field-group__input" formControlName="product_id">
+                  <option [ngValue]="null">Seleccionar producto</option>
+                  @for (p of activeProducts(); track p.id) {
+                    <option [ngValue]="p.id">{{ p.name }}</option>
+                  }
+                </select>
+                <input class="field-group__input" type="number" min="1" step="1"
+                  formControlName="quantity" placeholder="1" />
+                <button type="button" class="remove-btn" (click)="removeItem($index)" title="Quitar">✕</button>
+              </div>
+            }
+          </div>
+        </div>
+
+        <div class="modal-box__actions">
+          <button type="button" class="btn btn--ghost" (click)="closeModal()">Cancelar</button>
+          <button type="submit" class="btn btn--primary" [disabled]="saving() || form.invalid">
+            @if (saving()) { <span class="btn-spinner"></span> } @else { Guardar }
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}
+
+<!-- ═══ Modal eliminar ═══ -->
+@if (toDelete()) {
+  <div class="modal-backdrop" (click)="cancelDelete()">
+    <div class="modal-box modal-box--sm" (click)="$event.stopPropagation()">
+      <p class="modal-box__icon">🗑️</p>
+      <h3 class="modal-box__title">¿Eliminar combo?</h3>
+      <p class="modal-box__message">¿Estás seguro de eliminar <strong>{{ toDelete()!.name }}</strong>? Esta acción no se puede deshacer.</p>
+      <div class="modal-box__actions">
+        <button class="btn btn--ghost" (click)="cancelDelete()">No, cancelar</button>
+        <button class="btn btn--danger" (click)="doDelete()">Sí, eliminar</button>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- Toast -->
+@if (toast()) {
+  <div class="combo-toast" [class.combo-toast--error]="toast()!.type === 'error'">
+    <span class="combo-toast__icon">{{ toast()!.type === 'success' ? '✅' : '❌' }}</span>
+    <p class="combo-toast__msg">{{ toast()!.message }}</p>
+    <button class="combo-toast__close" (click)="closeToast()">✕</button>
+    <span class="combo-toast__bar"></span>
+  </div>
+}

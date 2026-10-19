@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpParams, HttpResponse } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../../environments/environment';
 
@@ -35,5 +35,16 @@ export class ApiService {
 
   postForm<T>(path: string, body: FormData): Observable<T> {
     return this.http.post<T>(`${this.base}/${path}`, body);
+  }
+
+  postFormFull(path: string, body: FormData): Observable<HttpResponse<Blob>> {
+    return this.http.post(`${this.base}/${path}`, body, {
+      observe: 'response',
+      responseType: 'blob',
+    });
+  }
+
+  getBlob(path: string): Observable<Blob> {
+    return this.http.get(`${this.base}/${path}`, { responseType: 'blob' });
   }
 }

@@ -6,7 +6,7 @@ import { FiscalDataService } from '../../../core/services/fiscal-data.service';
 import { CityService } from '../../../core/services/city.service';
 import { City } from '../../../core/models/city.model';
 import { FiscalData } from '../../../core/models/fiscal-data.model';
-import { Tenant } from '../../../core/models/company.model';
+import { Tenant, CompanyUser } from '../../../core/models/company.model';
 
 type Status = 'idle' | 'saving' | 'success' | 'error';
 
@@ -31,6 +31,15 @@ export class SettingsComponent implements OnInit {
   logoFile      = signal<File | null>(null);
   confirmDelete = signal(false);
 
+  contactForm  = this.fb.group({
+    first_name: [''],
+    last_name:  [''],
+    email:      ['', Validators.email],
+    cellphone:  [''],
+  });
+
+  contactStatus = signal<Status>('idle');
+  contactUser   = signal<CompanyUser | null>(null);
   generalStatus = signal<Status>('idle');
   fiscalStatus  = signal<Status>('idle');
   logoStatus    = signal<Status>('idle');
@@ -76,6 +85,16 @@ export class SettingsComponent implements OnInit {
           city_id:         t.city_id,
         });
         this.logoUrl.set(t.logo);
+      }
+
+      if (company?.user) {
+        this.contactUser.set(company.user);
+        this.contactForm.patchValue({
+          first_name: company.user.first_name,
+          last_name:  company.user.last_name,
+          email:      company.user.email,
+          cellphone:  company.user.cellphone,
+        });
       }
 
       if (fiscal?.tax_id) {
@@ -154,6 +173,21 @@ export class SettingsComponent implements OnInit {
       error: () => {
         this.generalStatus.set('error');
         setTimeout(() => this.generalStatus.set('idle'), 3000);
+      },
+    });
+  }
+
+  saveContact(): void {
+    if (this.contactForm.invalid) return;
+    this.contactStatus.set('saving');
+    this.companyService.updateCompany(this.contactForm.value as any).subscribe({
+      next: () => {
+        this.contactStatus.set('success');
+        setTimeout(() => this.contactStatus.set('idle'), 3000);
+      },
+      error: () => {
+        this.contactStatus.set('error');
+        setTimeout(() => this.contactStatus.set('idle'), 3000);
       },
     });
   }

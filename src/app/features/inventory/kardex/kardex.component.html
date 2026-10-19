@@ -1,0 +1,143 @@
+<div class="kx-page">
+
+  <!-- Header -->
+  <div class="kx-page__header">
+    <div>
+      <h1 class="kx-page__title">Kardex</h1>
+      <p class="kx-page__subtitle">Historial cronológico de movimientos por producto</p>
+    </div>
+  </div>
+
+  <!-- Filters -->
+  <div class="kx-filters">
+    <div class="filter-group filter-group--product">
+      <label class="filter-group__label">Producto <span class="required">*</span></label>
+      <select class="filter-group__input" [ngModel]="selectedProduct()" (ngModelChange)="selectedProduct.set($event ? +$event : null)">
+        <option [ngValue]="null">Seleccionar producto...</option>
+        @for (p of products(); track p.id) {
+          <option [ngValue]="p.id">{{ p.name }}</option>
+        }
+      </select>
+    </div>
+
+    <div class="filter-group">
+      <label class="filter-group__label">Bodega</label>
+      <select class="filter-group__input" [ngModel]="selectedWarehouse()" (ngModelChange)="selectedWarehouse.set($event ? +$event : null)">
+        <option [ngValue]="null">Todas las bodegas</option>
+        @for (w of warehouses(); track w.id) {
+          <option [ngValue]="w.id">{{ w.name }}</option>
+        }
+      </select>
+    </div>
+
+    <div class="filter-group">
+      <label class="filter-group__label">Desde</label>
+      <input class="filter-group__input" type="date" [ngModel]="dateFrom()" (ngModelChange)="dateFrom.set($event)" />
+    </div>
+
+    <div class="filter-group">
+      <label class="filter-group__label">Hasta</label>
+      <input class="filter-group__input" type="date" [ngModel]="dateTo()" (ngModelChange)="dateTo.set($event)" />
+    </div>
+
+    <button class="btn btn--primary" [disabled]="!selectedProduct() || loading()" (click)="consultar()">
+      @if (loading()) { <span class="btn-spinner"></span> } @else { 🔍 Consultar }
+    </button>
+  </div>
+
+  <!-- Results -->
+  @if (loading()) {
+    <div class="loading"><span class="loading__spinner"></span><p>Cargando movimientos...</p></div>
+  } @else if (queried() && rows().length === 0) {
+    <div class="empty"><span class="empty__icon">📋</span><p>No hay movimientos para los filtros seleccionados</p></div>
+  } @else if (queried()) {
+
+    <!-- Summary -->
+    <div class="kx-summary">
+      <div class="kx-summary__card kx-summary__card--in">
+        <span class="kx-summary__label">Total entradas</span>
+        <span class="kx-summary__value">{{ totalEntradas() | number:'1.0-2' }}</span>
+      </div>
+      <div class="kx-summary__card kx-summary__card--out">
+        <span class="kx-summary__label">Total salidas</span>
+        <span class="kx-summary__value">{{ totalSalidas() | number:'1.0-2' }}</span>
+      </div>
+      <div class="kx-summary__card kx-summary__card--balance">
+        <span class="kx-summary__label">Saldo final</span>
+        <span class="kx-summary__value">{{ rows()[rows().length - 1]?.saldo | number:'1.0-2' }}</span>
+      </div>
+    </div>
+
+    <div class="table-wrapper">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Fecha</th>
+            <th>Tipo</th>
+            <th>Bodega</th>
+            <th>Entrada</th>
+            <th>Salida</th>
+            <th>Saldo</th>
+            <th>Costo unitario</th>
+            <th>Costo total</th>
+            <th>Referencia</th>
+            <th>Notas</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of rows(); track row.movement.id) {
+            <tr>
+              <td data-label="Fecha">
+                <span class="date-cell">{{ row.movement.created_at | date:'dd/MM/yyyy HH:mm' }}</span>
+              </td>
+              <td data-label="Tipo">
+                <span class="type-badge" [ngClass]="typeBadge(row.movement.type).cls">
+                  {{ typeBadge(row.movement.type).label }}
+                </span>
+              </td>
+              <td data-label="Bodega">
+                <span class="text-muted">{{ getWarehouseName(row.movement.warehouse_id) }}</span>
+              </td>
+              <td data-label="Entrada">
+                @if (row.entrada > 0) {
+                  <span class="qty-in">+{{ row.entrada | number:'1.0-2' }}</span>
+                } @else {
+                  <span class="text-muted">—</span>
+                }
+              </td>
+              <td data-label="Salida">
+                @if (row.salida > 0) {
+                  <span class="qty-out">-{{ row.salida | number:'1.0-2' }}</span>
+                } @else {
+                  <span class="text-muted">—</span>
+                }
+              </td>
+              <td data-label="Saldo">
+                <span class="saldo-value" [class.saldo-value--negative]="row.saldo < 0">
+                  {{ row.saldo | number:'1.0-2' }}
+                </span>
+              </td>
+              <td data-label="Costo unitario">
+                <span class="text-muted">{{ row.movement.unit_cost ? formatCurrency(row.movement.unit_cost) : '—' }}</span>
+              </td>
+              <td data-label="Costo total">
+                <span class="text-muted">
+                  {{ row.movement.unit_cost ? formatCurrency(+row.movement.unit_cost * +row.movement.quantity) : '—' }}
+                </span>
+              </td>
+              <td data-label="Referencia">
+                <span class="text-muted">
+                  {{ row.movement.reference_type ? row.movement.reference_type + ' #' + (row.movement.reference_id ?? '') : '—' }}
+                </span>
+              </td>
+              <td data-label="Notas">
+                <span class="notes-cell text-muted">{{ row.movement.notes || '—' }}</span>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+
+</div>

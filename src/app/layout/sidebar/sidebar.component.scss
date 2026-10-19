@@ -143,12 +143,28 @@
   }
 
   &__group-label {
-    display: block;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
     padding: $spacing-xs $spacing-md $spacing-xs 52px;
-    color: rgba($color-primary, 0.45);
+    color: rgba($color-primary, 0.65);
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.05em;
     font-size: 10px;
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    transition: color $transition-fast, background $transition-fast;
+
+    &:hover { color: $color-primary; background: rgba(255,255,255,0.05); }
+  }
+
+  &__group-arrow {
+    font-size: $font-size-sm;
+    color: inherit;
+    flex-shrink: 0;
+    padding-right: $spacing-sm;
   }
 }

@@ -1,0 +1,314 @@
+<div class="wh-page">
+
+  <!-- Header -->
+  <div class="wh-page__header">
+    <div>
+      <h1 class="wh-page__title">Bodegas</h1>
+      <p class="wh-page__subtitle">Gestiona bodegas y tipos de bodega</p>
+    </div>
+  </div>
+
+  <!-- Tabs -->
+  <div class="tabs">
+    <button class="tabs__btn"
+      [class.tabs__btn--active]="activeTab() === 'warehouses'"
+      [class.tabs__btn--disabled]="warehouseTypes().length === 0"
+      [attr.title]="warehouseTypes().length === 0 ? 'Primero crea al menos un tipo de bodega' : null"
+      (click)="setTab('warehouses')">
+      🏭 Bodegas
+    </button>
+    <button class="tabs__btn" [class.tabs__btn--active]="activeTab() === 'types'" (click)="setTab('types')">
+      🗂️ Tipos de bodega
+    </button>
+  </div>
+
+  <!-- ═══ TAB: BODEGAS ═══ -->
+  @if (activeTab() === 'warehouses') {
+    <div class="toolbar">
+      <input class="toolbar__input" type="text" placeholder="Buscar por nombre o código..."
+        [ngModel]="whFilterText()" (ngModelChange)="onWhSearch($event)" />
+      <button class="btn btn--primary" (click)="openCreateWh()">＋ Nueva bodega</button>
+    </div>
+
+    @if (whLoading()) {
+      <div class="loading"><span class="loading__spinner"></span><p>Cargando bodegas...</p></div>
+    } @else if (filteredWarehouses().length === 0) {
+      <div class="empty"><span class="empty__icon">🏭</span><p>No hay bodegas creadas</p></div>
+    } @else {
+      <div class="table-wrapper">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Nombre</th>
+              <th>Código</th>
+              <th>Tipo de bodega</th>
+              <th>Estado</th>
+              <th>Opciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (w of filteredWarehouses(); track w.id) {
+              <tr>
+                <td data-label="Nombre"><strong>{{ w.name }}</strong></td>
+                <td data-label="Código"><span class="code-badge">{{ w.code }}</span></td>
+                <td data-label="Tipo de bodega">
+                  <span class="type-name">{{ getTypeName(w.warehouse_type_id) }}</span>
+                </td>
+                <td data-label="Estado">
+                  <button class="toggle" [class.toggle--on]="w.is_active"
+                    [disabled]="togglingWhId() === w.id"
+                    (click)="toggleWhStatus(w)"
+                    [attr.aria-label]="w.is_active ? 'Desactivar' : 'Activar'">
+                    <span class="toggle__thumb"></span>
+                  </button>
+                </td>
+                <td data-label="Opciones">
+                  <div class="actions">
+                    <button class="action-btn action-btn--edit"   (click)="openEditWh(w)" title="Editar">✏️</button>
+                    <button class="action-btn action-btn--delete" (click)="confirmDeleteWh(w)" title="Eliminar">🗑️</button>
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  }
+
+  <!-- ═══ TAB: TIPOS DE BODEGA ═══ -->
+  @if (activeTab() === 'types') {
+    <div class="toolbar">
+      <input class="toolbar__input" type="text" placeholder="Buscar por nombre..."
+        [ngModel]="typeFilterText()" (ngModelChange)="onTypeSearch($event)" />
+      <button class="btn btn--primary" (click)="openCreateType()">＋ Nuevo tipo</button>
+    </div>
+
+    @if (typeLoading()) {
+      <div class="loading"><span class="loading__spinner"></span><p>Cargando tipos...</p></div>
+    } @else if (filteredTypes().length === 0) {
+      <div class="empty"><span class="empty__icon">🗂️</span><p>No hay tipos de bodega creados</p></div>
+    } @else {
+      <div class="table-wrapper">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Nombre</th>
+              <th>Descripción</th>
+              <th>Es del sistema</th>
+              <th>Estado</th>
+              <th>Opciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (t of filteredTypes(); track t.id) {
+              <tr>
+                <td data-label="Nombre"><strong>{{ t.name }}</strong></td>
+                <td data-label="Descripción"><span class="desc-text">{{ t.description || '—' }}</span></td>
+                <td data-label="Es del sistema">
+                  @if (t.is_system) {
+                    <span class="status-icon status-icon--yes">✔</span>
+                  } @else {
+                    <span class="status-icon status-icon--no">✘</span>
+                  }
+                </td>
+                <td data-label="Estado">
+                  <button class="toggle" [class.toggle--on]="t.is_active"
+                    [disabled]="togglingTypeId() === t.id"
+                    (click)="toggleTypeStatus(t)"
+                    [attr.aria-label]="t.is_active ? 'Desactivar' : 'Activar'">
+                    <span class="toggle__thumb"></span>
+                  </button>
+                </td>
+                <td data-label="Opciones">
+                  <div class="actions">
+                    <button class="action-btn action-btn--edit"   (click)="openEditType(t)" title="Editar">✏️</button>
+                    <button class="action-btn action-btn--delete" (click)="confirmDeleteType(t)" title="Eliminar">🗑️</button>
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  }
+
+</div>
+
+<!-- ═══ Modal Bodega ═══ -->
+@if (showWhModal()) {
+  <div class="modal-backdrop" (click)="closeWhModal()">
+    <div class="modal-box" (click)="$event.stopPropagation()">
+      <div class="modal-box__header">
+        <h3 class="modal-box__title">{{ editingWhId() ? 'Editar bodega' : 'Nueva bodega' }}</h3>
+        <button class="modal-box__close" (click)="closeWhModal()">✕</button>
+      </div>
+      <form [formGroup]="whForm" (ngSubmit)="saveWh()" class="modal-form">
+
+        <div class="form-row">
+          <div class="field-group">
+            <label class="field-group__label">Nombre <span class="required">*</span></label>
+            <input class="field-group__input" [class.field-group__input--error]="whFieldError('name')"
+              type="text" placeholder="Ej: Bodega principal" formControlName="name" />
+            @if (whFieldError('name')) { <span class="field-error">{{ whFieldError('name') }}</span> }
+          </div>
+          <div class="field-group">
+            <label class="field-group__label">Código <span class="required">*</span></label>
+            <input class="field-group__input" [class.field-group__input--error]="whFieldError('code')"
+              type="text" placeholder="Ej: BOD-001" formControlName="code" />
+            @if (whFieldError('code')) { <span class="field-error">{{ whFieldError('code') }}</span> }
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="field-group">
+            <label class="field-group__label">Sucursal <span class="required">*</span></label>
+            <select class="field-group__input" [class.field-group__input--error]="whFieldError('branch_id')" formControlName="branch_id">
+              <option [ngValue]="null">Seleccionar sucursal...</option>
+              @for (b of branches(); track b.id) {
+                <option [ngValue]="b.id">{{ b.name }}</option>
+              }
+            </select>
+            @if (whFieldError('branch_id')) { <span class="field-error">{{ whFieldError('branch_id') }}</span> }
+          </div>
+          <div class="field-group">
+            <label class="field-group__label">Tipo de bodega <span class="required">*</span></label>
+            <select class="field-group__input" [class.field-group__input--error]="whFieldError('warehouse_type_id')" formControlName="warehouse_type_id">
+              <option [ngValue]="null">Seleccionar tipo...</option>
+              @for (t of warehouseTypes(); track t.id) {
+                <option [ngValue]="t.id">{{ t.name }}</option>
+              }
+            </select>
+            @if (whFieldError('warehouse_type_id')) { <span class="field-error">{{ whFieldError('warehouse_type_id') }}</span> }
+          </div>
+        </div>
+
+        <div class="field-group">
+          <label class="field-group__label">Estado</label>
+          <div class="toggle-row">
+            <button type="button" class="toggle" [class.toggle--on]="whForm.get('is_active')!.value"
+              (click)="whForm.get('is_active')!.setValue(!whForm.get('is_active')!.value)">
+              <span class="toggle__thumb"></span>
+            </button>
+            <span class="toggle-label">{{ whForm.get('is_active')!.value ? 'Activa' : 'Inactiva' }}</span>
+          </div>
+        </div>
+
+        <div class="modal-box__actions">
+          <button type="button" class="btn btn--ghost" (click)="closeWhModal()">Cancelar</button>
+          <button type="submit" class="btn btn--primary" [disabled]="savingWh() || whForm.invalid">
+            @if (savingWh()) { <span class="btn-spinner"></span> } @else { Guardar }
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}
+
+<!-- ═══ Modal Tipo de bodega ═══ -->
+@if (showTypeModal()) {
+  <div class="modal-backdrop" (click)="closeTypeModal()">
+    <div class="modal-box" (click)="$event.stopPropagation()">
+      <div class="modal-box__header">
+        <h3 class="modal-box__title">{{ editingTypeId() ? 'Editar tipo' : 'Nuevo tipo de bodega' }}</h3>
+        <button class="modal-box__close" (click)="closeTypeModal()">✕</button>
+      </div>
+      <form [formGroup]="typeForm" (ngSubmit)="saveType()" class="modal-form">
+
+        <div class="field-group">
+          <label class="field-group__label">Nombre <span class="required">*</span></label>
+          <input class="field-group__input" [class.field-group__input--error]="typeFieldError('name')"
+            type="text" placeholder="Ej: Bodega seca"
+            [value]="typeForm.get('name')!.value"
+            (input)="onTypeNameInput($any($event.target).value)"
+            formControlName="name" />
+          @if (typeFieldError('name')) { <span class="field-error">{{ typeFieldError('name') }}</span> }
+        </div>
+
+        <div class="field-group">
+          <label class="field-group__label">Slug <span class="required">*</span></label>
+          <input class="field-group__input" [class.field-group__input--error]="typeFieldError('slug')"
+            type="text" placeholder="bodega-seca" formControlName="slug" />
+          @if (typeFieldError('slug')) { <span class="field-error">{{ typeFieldError('slug') }}</span> }
+        </div>
+
+        <div class="field-group">
+          <label class="field-group__label">Descripción</label>
+          <textarea class="field-group__input field-group__textarea"
+            formControlName="description" placeholder="Descripción opcional" rows="2"></textarea>
+        </div>
+
+        <div class="form-row">
+          <div class="field-group">
+            <label class="field-group__label">Es del sistema</label>
+            <div class="toggle-row">
+              <button type="button" class="toggle" [class.toggle--on]="typeForm.get('is_system')!.value"
+                (click)="typeForm.get('is_system')!.setValue(!typeForm.get('is_system')!.value)">
+                <span class="toggle__thumb"></span>
+              </button>
+              <span class="toggle-label">{{ typeForm.get('is_system')!.value ? 'Sí' : 'No' }}</span>
+            </div>
+          </div>
+          <div class="field-group">
+            <label class="field-group__label">Estado</label>
+            <div class="toggle-row">
+              <button type="button" class="toggle" [class.toggle--on]="typeForm.get('is_active')!.value"
+                (click)="typeForm.get('is_active')!.setValue(!typeForm.get('is_active')!.value)">
+                <span class="toggle__thumb"></span>
+              </button>
+              <span class="toggle-label">{{ typeForm.get('is_active')!.value ? 'Activo' : 'Inactivo' }}</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="modal-box__actions">
+          <button type="button" class="btn btn--ghost" (click)="closeTypeModal()">Cancelar</button>
+          <button type="submit" class="btn btn--primary" [disabled]="savingType() || typeForm.invalid">
+            @if (savingType()) { <span class="btn-spinner"></span> } @else { Guardar }
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}
+
+<!-- ═══ Modal eliminar bodega ═══ -->
+@if (toDeleteWh()) {
+  <div class="modal-backdrop" (click)="cancelDeleteWh()">
+    <div class="modal-box modal-box--sm" (click)="$event.stopPropagation()">
+      <p class="modal-box__icon">🗑️</p>
+      <h3 class="modal-box__title">¿Eliminar bodega?</h3>
+      <p class="modal-box__message">¿Estás seguro de eliminar <strong>{{ toDeleteWh()!.name }}</strong>? Esta acción no se puede deshacer.</p>
+      <div class="modal-box__actions">
+        <button class="btn btn--ghost" (click)="cancelDeleteWh()">No, cancelar</button>
+        <button class="btn btn--danger" (click)="doDeleteWh()">Sí, eliminar</button>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- ═══ Modal eliminar tipo ═══ -->
+@if (toDeleteType()) {
+  <div class="modal-backdrop" (click)="cancelDeleteType()">
+    <div class="modal-box modal-box--sm" (click)="$event.stopPropagation()">
+      <p class="modal-box__icon">🗑️</p>
+      <h3 class="modal-box__title">¿Eliminar tipo?</h3>
+      <p class="modal-box__message">¿Estás seguro de eliminar <strong>{{ toDeleteType()!.name }}</strong>? Esta acción no se puede deshacer.</p>
+      <div class="modal-box__actions">
+        <button class="btn btn--ghost" (click)="cancelDeleteType()">No, cancelar</button>
+        <button class="btn btn--danger" (click)="doDeleteType()">Sí, eliminar</button>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- Toast -->
+@if (toast()) {
+  <div class="wh-toast" [class.wh-toast--error]="toast()!.type === 'error'">
+    <span class="wh-toast__icon">{{ toast()!.type === 'success' ? '✅' : '❌' }}</span>
+    <p class="wh-toast__msg">{{ toast()!.message }}</p>
+    <button class="wh-toast__close" (click)="closeToast()">✕</button>
+    <span class="wh-toast__bar"></span>
+  </div>
+}

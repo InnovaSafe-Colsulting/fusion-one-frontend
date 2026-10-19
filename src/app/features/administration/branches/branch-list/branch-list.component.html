@@ -1,0 +1,95 @@
+<div class="branches-page">
+
+  <!-- Header -->
+  <div class="branches-page__header">
+    <div>
+      <h1 class="branches-page__title">Sucursales</h1>
+      <p class="branches-page__subtitle">Gestiona las sucursales de tu empresa</p>
+    </div>
+    <button class="btn btn--primary" (click)="goCreate()">
+      <span>＋</span> Crear sucursal
+    </button>
+  </div>
+
+  <!-- Loading -->
+  @if (loading()) {
+    <div class="branches-loading">
+      <span class="branches-loading__spinner"></span>
+      <p>Cargando sucursales...</p>
+    </div>
+  }
+
+  <!-- Empty -->
+  @if (!loading() && branches().length === 0) {
+    <div class="branches-empty">
+      <span class="branches-empty__icon">🏢</span>
+      <p>No hay sucursales registradas</p>
+      <button class="btn btn--primary" (click)="goCreate()">Crear primera sucursal</button>
+    </div>
+  }
+
+  <!-- Tabla -->
+  @if (!loading() && branches().length > 0) {
+    <div class="table-wrapper">
+      <table class="branches-table">
+        <thead>
+          <tr>
+            <th>Sede</th>
+            <th>Código</th>
+            <th>Dirección</th>
+            <th>Teléfono</th>
+            <th>Email</th>
+            <th>Ciudad</th>
+            <th>Estado</th>
+            <th>Opciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (branch of branches(); track branch.id) {
+            <tr>
+              <td data-label="Sede">{{ branch.name }}</td>
+              <td data-label="Código">{{ branch.code }}</td>
+              <td data-label="Dirección">{{ branch.address }}</td>
+              <td data-label="Teléfono">{{ branch.phone }}</td>
+              <td data-label="Email">{{ branch.email }}</td>
+              <td data-label="Ciudad">{{ branch.city?.name }}</td>
+              <td data-label="Estado">
+                <button
+                  class="toggle"
+                  [class.toggle--on]="branch.is_active"
+                  (click)="toggleStatus(branch)"
+                  [attr.aria-label]="branch.is_active ? 'Desactivar' : 'Activar'">
+                  <span class="toggle__thumb"></span>
+                </button>
+              </td>
+              <td data-label="Opciones">
+                <div class="actions">
+                  <button class="action-btn action-btn--edit" (click)="goEdit(branch.id)" title="Editar">✏️</button>
+                  <button class="action-btn action-btn--delete" (click)="confirmDelete(branch)" title="Eliminar">🗑️</button>
+                </div>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+
+  <!-- Modal confirmar borrado -->
+  @if (branchToDelete()) {
+    <div class="modal-backdrop" (click)="cancelDelete()">
+      <div class="modal-box" (click)="$event.stopPropagation()">
+        <p class="modal-box__icon">🗑️</p>
+        <h3 class="modal-box__title">¿Eliminar sucursal?</h3>
+        <p class="modal-box__message">
+          ¿Estás seguro de que deseas eliminar <strong>{{ branchToDelete()!.name }}</strong>? Esta acción no se puede deshacer.
+        </p>
+        <div class="modal-box__actions">
+          <button class="btn btn--ghost" (click)="cancelDelete()">No, cancelar</button>
+          <button class="btn btn--danger" (click)="doDelete()">Sí, eliminar</button>
+        </div>
+      </div>
+    </div>
+  }
+
+</div>

@@ -1,6 +1,9 @@
-import { Component, inject, signal, computed, OnInit } from '@angular/core';
-import { DecimalPipe } from '@angular/common';
+import { Component, inject, signal, computed, OnInit, DestroyRef } from '@angular/core';
+import { DecimalPipe, DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { interval } from 'rxjs';
+import { switchMap } from 'rxjs/operators';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DashboardService } from './services/dashboard.service';
 import { SalesSummary } from './models/sales-summary.model';
 import { CashSummary } from './models/cash-summary.model';
@@ -13,13 +16,14 @@ import { Alert } from './models/alert.model';
 import { AlertType } from './models/alert-type.model';
 import { CriticalInventoryItem } from './models/critical-inventory.model';
 import { RecentActivityItem } from './models/recent-activity.model';
+import { InventoryLot } from '../../core/models/lot.model';
 import { NgApexchartsModule } from 'ng-apexcharts';
 import { ApexChart, ApexXAxis, ApexDataLabels, ApexTooltip, ApexPlotOptions, ApexYAxis } from 'ng-apexcharts';
 
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [DecimalPipe, FormsModule, NgApexchartsModule],
+  imports: [DecimalPipe, DatePipe, FormsModule, NgApexchartsModule],
   templateUrl: './dashboard.component.html',
   styleUrl: './dashboard.component.scss',
 })
@@ -40,6 +44,10 @@ export class DashboardComponent implements OnInit {
   selectedDate             = signal<string>(this.todayStr());
   selectedOrder            = signal<KitchenOrder | null>(null);
   showAllAlerts            = signal(false);
+  selectedAlertType        = signal<string | null>(null);
+  private destroyRef = inject(DestroyRef);
+
+  expirationAlerts             = signal<InventoryLot[]>([]);
   showAllInventory         = signal(false);
 
   alertsPreview            = computed(() => this.alertTypes().slice(0, 3));
@@ -89,10 +97,16 @@ export class DashboardComponent implements OnInit {
     this.dashboardService.getTablesSummary().subscribe(data => this.tablesSummary.set(data));
     this.dashboardService.getKitchenSummary().subscribe(data => this.kitchenSummary.set(data));
     this.dashboardService.getKitchenOrders().subscribe(data => this.kitchenOrders.set(data));
-    this.dashboardService.getAlerts(3).subscribe(res => this.alerts.set(res.data));
+    this.dashboardService.getAlerts(100).subscribe(res => this.alerts.set(res.data));
     this.dashboardService.getAlertTypes().subscribe(data => this.alertTypes.set(data));
     this.dashboardService.getCriticalInventory().subscribe(res => this.criticalInventory.set(res.data));
     this.dashboardService.getRecentActivity(5).subscribe(res => this.recentActivity.set(res.data));
+
+    interval(30000).pipe(
+      switchMap(() => this.dashboardService.getExpirationAlerts()),
+      takeUntilDestroyed(this.destroyRef)
+    ).subscribe(lots => this.expirationAlerts.set(lots));
+    this.dashboardService.getExpirationAlerts().subscribe(lots => this.expirationAlerts.set(lots));
     this.loadSalesByHour(this.selectedDate());
     this.loadTopProducts(this.selectedDate());
   }
@@ -105,8 +119,13 @@ export class DashboardComponent implements OnInit {
 
   openOrder(order: KitchenOrder): void  { this.selectedOrder.set(order); }
   closeOrder(): void                     { this.selectedOrder.set(null); }
-  openAlerts(): void                     { this.showAllAlerts.set(true); }
-  closeAlerts(): void                    { this.showAllAlerts.set(false); }
+  openAlerts(type: string | null = null): void {
+    console.log('openAlerts type:', type);
+    console.log('criticalInventory:', this.criticalInventory());
+    this.selectedAlertType.set(type);
+    this.showAllAlerts.set(true);
+  }
+  closeAlerts(): void                    { this.showAllAlerts.set(false); this.selectedAlertType.set(null); }
   openInventory(): void                  { this.showAllInventory.set(true); }
   closeInventory(): void                 { this.showAllInventory.set(false); }
 
@@ -114,6 +133,14 @@ export class DashboardComponent implements OnInit {
     return order.items
       .map(i => `${i.quantity}x ${i.product}${i.notes ? ` (${i.notes})` : ''}`)
       .join(', ');
+  }
+
+  alertsForType(type: string): Alert[] {
+    return this.alerts().filter(a => a.type === type);
+  }
+
+  getAlertDetailTitle(type: string): string {
+    return this.alertTypes().find(t => t.type === type)?.label ?? type;
   }
 
   getAlertIcon(severity: string): string {

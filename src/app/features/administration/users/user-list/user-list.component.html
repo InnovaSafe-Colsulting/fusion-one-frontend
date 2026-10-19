@@ -1,0 +1,90 @@
+<div class="users-page">
+
+  <div class="users-page__header">
+    <div>
+      <h1 class="users-page__title">Usuarios</h1>
+      <p class="users-page__subtitle">Gestiona los usuarios del sistema</p>
+    </div>
+    <button class="btn btn--primary" (click)="goCreate()">
+      <span>＋</span> Crear usuario
+    </button>
+  </div>
+
+  @if (loading()) {
+    <div class="users-loading">
+      <span class="users-loading__spinner"></span>
+      <p>Cargando usuarios...</p>
+    </div>
+  }
+
+  @if (!loading() && users().length === 0) {
+    <div class="users-empty">
+      <span class="users-empty__icon">👤</span>
+      <p>No hay usuarios registrados</p>
+      <button class="btn btn--primary" (click)="goCreate()">Crear primer usuario</button>
+    </div>
+  }
+
+  @if (!loading() && users().length > 0) {
+    <div class="table-wrapper">
+      <table class="users-table">
+        <thead>
+          <tr>
+            <th>Nombre</th>
+            <th>Email</th>
+            <th>Teléfono</th>
+            <th>Ciudad</th>
+            <th>Rol</th>
+            <th>Último acceso</th>
+            <th>Estado</th>
+            <th>Opciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (user of users(); track user.id) {
+            <tr>
+              <td data-label="Nombre">{{ user.first_name }} {{ user.last_name }}</td>
+              <td data-label="Email">{{ user.email }}</td>
+              <td data-label="Teléfono">{{ user.cellphone }}</td>
+              <td data-label="Ciudad">{{ user.city?.name }}</td>
+              <td data-label="Rol">{{ user.roles?.[0]?.name ?? '—' }}</td>
+              <td data-label="Último acceso">{{ user.last_login_at ? (user.last_login_at | date:'dd/MM/yyyy HH:mm') : '—' }}</td>
+              <td data-label="Estado">
+                <button
+                  class="toggle"
+                  [class.toggle--on]="user.is_active"
+                  (click)="toggleStatus(user)"
+                  [attr.aria-label]="user.is_active ? 'Desactivar' : 'Activar'">
+                  <span class="toggle__thumb"></span>
+                </button>
+              </td>
+              <td data-label="Opciones">
+                <div class="actions">
+                  <button class="action-btn action-btn--edit" (click)="goEdit(user.id)" title="Editar">✏️</button>
+                  <button class="action-btn action-btn--delete" (click)="confirmDelete(user)" title="Eliminar">🗑️</button>
+                </div>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+
+  @if (userToDelete()) {
+    <div class="modal-backdrop" (click)="cancelDelete()">
+      <div class="modal-box" (click)="$event.stopPropagation()">
+        <p class="modal-box__icon">🗑️</p>
+        <h3 class="modal-box__title">¿Eliminar usuario?</h3>
+        <p class="modal-box__message">
+          ¿Estás seguro de que deseas eliminar a <strong>{{ userToDelete()!.first_name }} {{ userToDelete()!.last_name }}</strong>? Esta acción no se puede deshacer.
+        </p>
+        <div class="modal-box__actions">
+          <button class="btn btn--ghost" (click)="cancelDelete()">No, cancelar</button>
+          <button class="btn btn--danger" (click)="doDelete()">Sí, eliminar</button>
+        </div>
+      </div>
+    </div>
+  }
+
+</div>

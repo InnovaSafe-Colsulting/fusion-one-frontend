@@ -1,0 +1,116 @@
+<div class="product-form-page">
+
+  <div class="product-form-page__header">
+    <div>
+      <h1 class="product-form-page__title">{{ mode() === 'create' ? 'Crear producto' : 'Editar producto' }}</h1>
+      <p class="product-form-page__subtitle">{{ mode() === 'create' ? 'Completa los campos para agregar un nuevo producto' : 'Modifica los campos del producto' }}</p>
+    </div>
+  </div>
+
+  @if (loading()) {
+    <div class="form-loading">
+      <span class="form-loading__spinner"></span>
+      <p>Cargando producto...</p>
+    </div>
+  } @else {
+    <div class="form-card">
+      <form [formGroup]="form" (ngSubmit)="save()" class="product-form">
+        <div class="form-grid">
+
+          <div class="field-group field-group--full">
+            <label class="field-group__label">Nombre <span class="required">*</span></label>
+            <input class="field-group__input" formControlName="name" type="text" placeholder="Nombre del producto" />
+          </div>
+
+          <div class="field-group field-group--full">
+            <label class="field-group__label">Descripción</label>
+            <textarea class="field-group__input field-group__textarea" formControlName="description" placeholder="Descripción del producto" rows="3"></textarea>
+          </div>
+
+          <div class="field-group">
+            <label class="field-group__label">Categoría</label>
+            <select class="field-group__input" formControlName="category_id">
+              <option [ngValue]="null">Seleccionar categoría</option>
+              @for (cat of categories(); track cat.id) {
+                <option [ngValue]="cat.id">{{ cat.name }}</option>
+              }
+            </select>
+          </div>
+
+          <div class="field-group">
+            <label class="field-group__label">Tipo de producto</label>
+            <select class="field-group__input" formControlName="type_product_id">
+              <option [ngValue]="null">Seleccionar tipo</option>
+              @for (type of productTypes(); track type.id) {
+                <option [ngValue]="type.id">{{ type.name }}</option>
+              }
+            </select>
+          </div>
+
+          <div class="field-group">
+            <label class="field-group__label">SKU</label>
+            <input class="field-group__input" formControlName="sku" type="text" placeholder="SKU-001" />
+          </div>
+
+          <div class="field-group">
+            <label class="field-group__label">Código de barras</label>
+            <input class="field-group__input" formControlName="barcode" type="text" placeholder="0000000000000" />
+          </div>
+
+          <div class="field-group">
+            <label class="field-group__label">Costo</label>
+            <input class="field-group__input" formControlName="cost" type="number" min="0" placeholder="0" />
+          </div>
+
+          <div class="field-group">
+            <label class="field-group__label">Precio de venta <span class="required">*</span></label>
+            <input class="field-group__input" formControlName="price" type="number" min="0" placeholder="0" />
+          </div>
+
+          <div class="field-group">
+            <label class="field-group__label">Estado</label>
+            <div class="toggle-row">
+              <button type="button"
+                class="toggle"
+                [class.toggle--on]="form.get('is_active')!.value"
+                (click)="form.get('is_active')!.setValue(!form.get('is_active')!.value)">
+                <span class="toggle__thumb"></span>
+              </button>
+              <span class="toggle-label">{{ form.get('is_active')!.value ? 'Activo' : 'Inactivo' }}</span>
+            </div>
+          </div>
+
+        </div>
+
+        @if (error()) {
+          <p class="form-error">{{ error() }}</p>
+        }
+
+        <div class="form-footer">
+          <button type="button" class="btn btn--ghost" (click)="cancel()">Cancelar</button>
+          <button type="submit" class="btn btn--primary" [disabled]="saving() || form.invalid">
+            @if (saving()) { <span class="btn-spinner"></span> } @else { {{ mode() === 'create' ? 'Crear producto' : 'Guardar cambios' }} }
+          </button>
+        </div>
+      </form>
+    </div>
+  }
+
+</div>
+
+@if (showEmptyModal()) {
+  <div class="modal-backdrop" (click)="showEmptyModal.set(false)">
+    <div class="modal" (click)="$event.stopPropagation()">
+      <div class="modal__icon">⚠️</div>
+      <h2 class="modal__title">Configuración incompleta</h2>
+      <p class="modal__body">
+        Para crear un producto es necesario tener al menos una <strong>categoría</strong>
+        y un <strong>tipo de producto</strong> registrados. Por favor, confíguralos antes de continuar.
+      </p>
+      <div class="modal__footer">
+        <button class="btn btn--ghost" (click)="cancel()">Volver al listado</button>
+        <button class="btn btn--primary" (click)="cancel()">Entendido</button>
+      </div>
+    </div>
+  </div>
+}

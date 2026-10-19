@@ -1,0 +1,354 @@
+<div class="pl-page">
+
+  <!-- Header -->
+  <div class="pl-page__header">
+    <div>
+      <h1 class="pl-page__title">Listas de precios</h1>
+      <p class="pl-page__subtitle">Gestiona listas de precios y sus asignaciones</p>
+    </div>
+  </div>
+
+  <!-- Tabs -->
+  <div class="tabs">
+    <button class="tabs__btn" [class.tabs__btn--active]="activeTab() === 'lists'" (click)="setTab('lists')">
+      🏷️ Lista de precios
+    </button>
+    <button class="tabs__btn" [class.tabs__btn--active]="activeTab() === 'assignments'" (click)="setTab('assignments')">
+      🔗 Asignación de listas
+    </button>
+  </div>
+
+  <!-- ═══ TAB 1: LISTAS DE PRECIOS ═══ -->
+  @if (activeTab() === 'lists') {
+    <div class="toolbar">
+      <input class="toolbar__input" type="text" placeholder="Buscar por nombre..."
+        [ngModel]="plFilterText()" (ngModelChange)="onPlSearch($event)" />
+      <button class="btn btn--primary" (click)="openCreatePl()">＋ Nueva lista</button>
+    </div>
+
+    @if (plLoading()) {
+      <div class="loading"><span class="loading__spinner"></span><p>Cargando listas...</p></div>
+    } @else if (filteredPriceLists().length === 0) {
+      <div class="empty"><span class="empty__icon">🏷️</span><p>No hay listas de precios creadas</p></div>
+    } @else {
+      <div class="table-wrapper">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Nombre</th>
+              <th>Tipo</th>
+              <th>Descripción</th>
+              <th>Default</th>
+              <th>Estado</th>
+              <th>Opciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (pl of filteredPriceLists(); track pl.id) {
+              <tr>
+                <td data-label="Nombre"><strong>{{ pl.name }}</strong></td>
+                <td data-label="Tipo">
+                  <span class="type-badge type-badge--{{ pl.type }}">{{ typeLabels[pl.type] }}</span>
+                </td>
+                <td data-label="Descripción">
+                  <span class="desc-text">{{ pl.description || '—' }}</span>
+                </td>
+                <td data-label="Default">
+                  @if (pl.is_default) {
+                    <span class="status-icon status-icon--yes">✔</span>
+                  } @else {
+                    <span class="status-icon status-icon--no">✘</span>
+                  }
+                </td>
+                <td data-label="Estado">
+                  <button class="toggle" [class.toggle--on]="pl.is_active"
+                    [disabled]="togglingPlId() === pl.id"
+                    (click)="togglePlStatus(pl)"
+                    [attr.aria-label]="pl.is_active ? 'Desactivar' : 'Activar'">
+                    <span class="toggle__thumb"></span>
+                  </button>
+                </td>
+                <td data-label="Opciones">
+                  <div class="actions">
+                    <button class="action-btn action-btn--edit"   (click)="openEditPl(pl)"      title="Editar">✏️</button>
+                    <button class="action-btn action-btn--delete" (click)="confirmDeletePl(pl)" title="Eliminar">🗑️</button>
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  }
+
+  <!-- ═══ TAB 2: ASIGNACIONES ═══ -->
+  @if (activeTab() === 'assignments') {
+    <div class="toolbar">
+      <select class="toolbar__select" [ngModel]="itemFilterPlId()" (ngModelChange)="itemFilterPlId.set($event)">
+        <option [ngValue]="null">Todas las listas</option>
+        @for (pl of priceLists(); track pl.id) {
+          <option [ngValue]="pl.id">{{ pl.name }}</option>
+        }
+      </select>
+      <button class="btn btn--primary" (click)="openCreateItem()">＋ Nueva asignación</button>
+    </div>
+
+    @if (itemLoading()) {
+      <div class="loading"><span class="loading__spinner"></span><p>Cargando asignaciones...</p></div>
+    } @else if (filteredItems().length === 0) {
+      <div class="empty"><span class="empty__icon">🔗</span><p>No hay asignaciones creadas</p></div>
+    } @else {
+      <div class="table-wrapper">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Lista de precio</th>
+              <th>Asignado a</th>
+              <th>Precio</th>
+              <th>Opciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (item of filteredItems(); track item.id) {
+              <tr>
+                <td data-label="Lista de precio">
+                  <span class="list-name">{{ getPriceListName(item.price_list_id) }}</span>
+                </td>
+                <td data-label="Asignado a">
+                  <span class="type-badge type-badge--{{ normalizeEntityType(item.entity_type) }}">
+                    {{ typeLabels[normalizeEntityType(item.entity_type)] }}
+                  </span>
+                </td>
+                <td data-label="Precio">
+                  <span class="value-text">{{ formatCurrency(item.price) }}</span>
+                </td>
+                <td data-label="Opciones">
+                  <div class="actions">
+                    <button class="action-btn action-btn--edit"   (click)="openEditItem(item)"      title="Editar">✏️</button>
+                    <button class="action-btn action-btn--delete" (click)="confirmDeleteItem(item)" title="Eliminar">🗑️</button>
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  }
+
+</div>
+
+<!-- ═══ Modal Lista de precios ═══ -->
+@if (showPlModal()) {
+  <div class="modal-backdrop" (click)="closePlModal()">
+    <div class="modal-box" (click)="$event.stopPropagation()">
+      <div class="modal-box__header">
+        <h3 class="modal-box__title">{{ editingPlId() ? 'Editar lista' : 'Nueva lista de precios' }}</h3>
+        <button class="modal-box__close" (click)="closePlModal()">✕</button>
+      </div>
+      <form [formGroup]="plForm" (ngSubmit)="savePl()" class="modal-form">
+
+        <div class="field-group">
+          <label class="field-group__label">Nombre <span class="required">*</span></label>
+          <input class="field-group__input" [class.field-group__input--error]="plFieldError('name')"
+            type="text" placeholder="Ej: Lista mayorista" formControlName="name" />
+          @if (plFieldError('name')) { <span class="field-error">{{ plFieldError('name') }}</span> }
+        </div>
+
+        <div class="field-group">
+          <label class="field-group__label">Tipo <span class="required">*</span></label>
+          <select class="field-group__input" [class.field-group__input--error]="plFieldError('type')" formControlName="type">
+            @for (opt of typeOptions; track opt.value) {
+              <option [value]="opt.value">{{ opt.label }}</option>
+            }
+          </select>
+          @if (plFieldError('type')) { <span class="field-error">{{ plFieldError('type') }}</span> }
+        </div>
+
+        <div class="field-group">
+          <label class="field-group__label">Descripción</label>
+          <textarea class="field-group__input field-group__textarea"
+            formControlName="description" placeholder="Descripción opcional" rows="2"></textarea>
+          @if (plFieldError('description')) { <span class="field-error">{{ plFieldError('description') }}</span> }
+        </div>
+
+        <div class="form-row">
+          <div class="field-group">
+            <label class="field-group__label">Por defecto</label>
+            <div class="toggle-row">
+              <button type="button" class="toggle" [class.toggle--on]="plForm.get('is_default')!.value"
+                (click)="plForm.get('is_default')!.setValue(!plForm.get('is_default')!.value)">
+                <span class="toggle__thumb"></span>
+              </button>
+              <span class="toggle-label">{{ plForm.get('is_default')!.value ? 'Sí (las demás perderán el default)' : 'No' }}</span>
+            </div>
+          </div>
+          <div class="field-group">
+            <label class="field-group__label">Estado</label>
+            <div class="toggle-row">
+              <button type="button" class="toggle" [class.toggle--on]="plForm.get('is_active')!.value"
+                (click)="plForm.get('is_active')!.setValue(!plForm.get('is_active')!.value)">
+                <span class="toggle__thumb"></span>
+              </button>
+              <span class="toggle-label">{{ plForm.get('is_active')!.value ? 'Activa' : 'Inactiva' }}</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="modal-box__actions">
+          <button type="button" class="btn btn--ghost" (click)="closePlModal()">Cancelar</button>
+          <button type="submit" class="btn btn--primary" [disabled]="savingPl() || plForm.invalid">
+            @if (savingPl()) { <span class="btn-spinner"></span> } @else { Guardar }
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}
+
+<!-- ═══ Modal Asignación ═══ -->
+@if (showItemModal()) {
+  <div class="modal-backdrop" (click)="closeItemModal()">
+    <div class="modal-box" (click)="$event.stopPropagation()">
+      <div class="modal-box__header">
+        <h3 class="modal-box__title">{{ editingItemId() ? 'Editar asignación' : 'Nueva asignación' }}</h3>
+        <button class="modal-box__close" (click)="closeItemModal()">✕</button>
+      </div>
+      <form [formGroup]="itemForm" (ngSubmit)="saveItem()" class="modal-form">
+
+        <div class="field-group">
+          <label class="field-group__label">Lista de precio <span class="required">*</span></label>
+          <select class="field-group__input" [class.field-group__input--error]="itemFieldError('price_list_id')" formControlName="price_list_id">
+            <option [ngValue]="null">Seleccionar lista...</option>
+            @for (pl of priceLists(); track pl.id) {
+              <option [ngValue]="pl.id">{{ pl.name }}</option>
+            }
+          </select>
+          @if (itemFieldError('price_list_id')) { <span class="field-error">{{ itemFieldError('price_list_id') }}</span> }
+        </div>
+
+        <div class="field-group">
+          <label class="field-group__label">Asignado a <span class="required">*</span></label>
+          <select class="field-group__input" [class.field-group__input--error]="itemFieldError('entity_type')"
+            formControlName="entity_type" (change)="onEntityTypeChange()">
+            @for (opt of typeOptions; track opt.value) {
+              <option [value]="opt.value">{{ opt.label }}</option>
+            }
+          </select>
+          @if (itemFieldError('entity_type')) { <span class="field-error">{{ itemFieldError('entity_type') }}</span> }
+        </div>
+
+        <!-- Select dinámico según entity_type -->
+        @if (selectedEntityType() === 'product') {
+          <div class="field-group">
+            <label class="field-group__label">Producto <span class="required">*</span></label>
+            <select class="field-group__input" formControlName="entity_id">
+              <option [ngValue]="null">Seleccionar producto...</option>
+              @for (p of activeProducts(); track p.id) {
+                <option [ngValue]="p.id">{{ p.name }}</option>
+              }
+            </select>
+          </div>
+        }
+        @if (selectedEntityType() === 'customer') {
+          <div class="field-group">
+            <label class="field-group__label">Cliente <span class="required">*</span></label>
+            <select class="field-group__input" formControlName="entity_id">
+              <option [ngValue]="null">Seleccionar cliente...</option>
+              @for (c of activeCustomers(); track c.id) {
+                <option [ngValue]="c.id">{{ c.first_name }} {{ c.last_name }}</option>
+              }
+            </select>
+          </div>
+        }
+        @if (selectedEntityType() === 'table') {
+          <div class="field-group">
+            <label class="field-group__label">Mesa <span class="required">*</span></label>
+            <select class="field-group__input" formControlName="entity_id">
+              <option [ngValue]="null">Seleccionar mesa...</option>
+              @for (t of activeTables(); track t.id) {
+                <option [ngValue]="t.id">{{ t.name }}</option>
+              }
+            </select>
+          </div>
+        }
+        @if (selectedEntityType() === 'channel' || selectedEntityType() === 'event') {
+          <div class="field-group">
+            <label class="field-group__label">{{ typeLabels[selectedEntityType()] }} <span class="required">*</span></label>
+            <select class="field-group__input" formControlName="entity_id" [attr.disabled]="true">
+              <option [ngValue]="null">Sin opciones disponibles</option>
+            </select>
+            <span class="field-hint">Próximamente disponible</span>
+          </div>
+        }
+        @if (selectedEntityType() === 'time') {
+          <div class="form-row">
+            <div class="field-group">
+              <label class="field-group__label">Desde <span class="required">*</span></label>
+              <input class="field-group__input" type="datetime-local" formControlName="time_from" />
+            </div>
+            <div class="field-group">
+              <label class="field-group__label">Hasta <span class="required">*</span></label>
+              <input class="field-group__input" type="datetime-local" formControlName="time_to" />
+            </div>
+          </div>
+        }
+
+        <div class="field-group">
+          <label class="field-group__label">Precio <span class="required">*</span></label>
+          <input class="field-group__input" [class.field-group__input--error]="itemFieldError('price')"
+            type="number" min="0" step="0.01" placeholder="0.00" formControlName="price" />
+          @if (itemFieldError('price')) { <span class="field-error">{{ itemFieldError('price') }}</span> }
+        </div>
+
+        <div class="modal-box__actions">
+          <button type="button" class="btn btn--ghost" (click)="closeItemModal()">Cancelar</button>
+          <button type="submit" class="btn btn--primary" [disabled]="savingItem() || itemForm.invalid">
+            @if (savingItem()) { <span class="btn-spinner"></span> } @else { Guardar }
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}
+
+<!-- ═══ Modal eliminar lista ═══ -->
+@if (toDeletePl()) {
+  <div class="modal-backdrop" (click)="cancelDeletePl()">
+    <div class="modal-box modal-box--sm" (click)="$event.stopPropagation()">
+      <p class="modal-box__icon">🗑️</p>
+      <h3 class="modal-box__title">¿Eliminar lista?</h3>
+      <p class="modal-box__message">¿Estás seguro de eliminar <strong>{{ toDeletePl()!.name }}</strong>? Esta acción no se puede deshacer.</p>
+      <div class="modal-box__actions">
+        <button class="btn btn--ghost" (click)="cancelDeletePl()">No, cancelar</button>
+        <button class="btn btn--danger" (click)="doDeletePl()">Sí, eliminar</button>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- ═══ Modal eliminar asignación ═══ -->
+@if (toDeleteItem()) {
+  <div class="modal-backdrop" (click)="cancelDeleteItem()">
+    <div class="modal-box modal-box--sm" (click)="$event.stopPropagation()">
+      <p class="modal-box__icon">🗑️</p>
+      <h3 class="modal-box__title">¿Eliminar asignación?</h3>
+      <p class="modal-box__message">Esta acción no se puede deshacer.</p>
+      <div class="modal-box__actions">
+        <button class="btn btn--ghost" (click)="cancelDeleteItem()">No, cancelar</button>
+        <button class="btn btn--danger" (click)="doDeleteItem()">Sí, eliminar</button>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- Toast -->
+@if (toast()) {
+  <div class="pl-toast" [class.pl-toast--error]="toast()!.type === 'error'">
+    <span class="pl-toast__icon">{{ toast()!.type === 'success' ? '✅' : '❌' }}</span>
+    <p class="pl-toast__msg">{{ toast()!.message }}</p>
+    <button class="pl-toast__close" (click)="closeToast()">✕</button>
+    <span class="pl-toast__bar"></span>
+  </div>
+}

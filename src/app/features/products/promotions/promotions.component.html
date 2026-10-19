@@ -1,0 +1,276 @@
+<div class="promo-page">
+
+  <!-- Header -->
+  <div class="promo-page__header">
+    <div>
+      <h1 class="promo-page__title">Promociones</h1>
+      <p class="promo-page__subtitle">Gestiona descuentos y ofertas especiales</p>
+    </div>
+  </div>
+
+  <!-- Toolbar -->
+  <div class="toolbar">
+    <input class="filters__input" type="text" placeholder="Buscar por nombre..."
+      [ngModel]="filterText()" (ngModelChange)="onTextInput($event)" />
+    <select class="filters__select" [ngModel]="filterType()" (ngModelChange)="onTypeFilter($event)">
+      <option value="">Todos los tipos</option>
+      <option value="percentage">% Porcentaje</option>
+      <option value="fixed">$ Monto fijo</option>
+      <option value="2x1">2×1</option>
+      <option value="free_product">Producto gratis</option>
+    </select>
+    <button class="btn btn--primary" (click)="openCreate()">
+      <span>＋</span> Crear promoción
+    </button>
+  </div>
+
+  <!-- Loading -->
+  @if (loading()) {
+    <div class="loading">
+      <span class="loading__spinner"></span>
+      <p>Cargando promociones...</p>
+    </div>
+  }
+
+  <!-- Empty -->
+  @if (!loading() && promotions().length === 0) {
+    <div class="empty">
+      <span class="empty__icon">🏷️</span>
+      <p>{{ filterText() || filterType() ? 'No hay resultados para la búsqueda' : 'No hay promociones creadas' }}</p>
+    </div>
+  }
+
+  <!-- Table -->
+  @if (!loading() && promotions().length > 0) {
+    <div class="table-wrapper">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Nombre</th>
+            <th>Tipo</th>
+            <th>Valor</th>
+            <th>Vigencia</th>
+            <th>Productos</th>
+            <th>Estado</th>
+            <th>Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (promo of promotions(); track promo.id) {
+            <tr>
+              <td data-label="Nombre">
+                <strong>{{ promo.name }}</strong>
+                @if (promo.description) {
+                  <span class="row-desc">{{ promo.description }}</span>
+                }
+              </td>
+              <td data-label="Tipo">
+                <span class="type-badge type-badge--{{ promo.type }}">
+                  {{ typeLabels[promo.type] }}
+                </span>
+              </td>
+              <td data-label="Valor">
+                @if (promo.type === 'percentage') {
+                  <span class="value-text">{{ (+promo.value || 0).toFixed(0) }}%</span>
+                } @else {
+                  <span class="value-text">{{ formatCurrency(promo.value) }}</span>
+                }
+              </td>
+              <td data-label="Vigencia">
+                <div class="date-range">
+                  <span>📅 {{ formatDate(promo.starts_at) }}</span>
+                  <span class="date-range__sep">→</span>
+                  <span>{{ formatDate(promo.ends_at) }}</span>
+                </div>
+              </td>
+              <td data-label="Productos">
+                @if (promo.products?.length) {
+                  <span class="products-names">{{ promo.products!.map(p => p.name).join(', ') }}</span>
+                } @else {
+                  <span class="text-muted">{{ promo.products_count ?? 0 }} producto{{ (promo.products_count ?? 0) !== 1 ? 's' : '' }}</span>
+                }
+              </td>
+              <td data-label="Estado">
+                <button class="toggle" [class.toggle--on]="promo.is_active"
+                  [disabled]="togglingId() === promo.id"
+                  (click)="toggleStatus(promo)"
+                  [attr.aria-label]="promo.is_active ? 'Desactivar' : 'Activar'">
+                  <span class="toggle__thumb"></span>
+                </button>
+              </td>
+              <td data-label="Acciones">
+                <div class="actions">
+                  <button class="action-btn action-btn--edit"   (click)="openEdit(promo)"      title="Editar">✏️</button>
+                  <button class="action-btn action-btn--delete" (click)="confirmDelete(promo)" title="Eliminar">🗑️</button>
+                </div>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Pagination -->
+    <div class="pagination">
+      <span class="pagination__info">Mostrando {{ from() }}–{{ to() }} de {{ total() }} promociones</span>
+      <div class="pagination__controls">
+        <button class="page-btn" (click)="goToPage(1)"                 [disabled]="currentPage() === 1"          title="Primera">«</button>
+        <button class="page-btn" (click)="goToPage(currentPage() - 1)" [disabled]="currentPage() === 1"          title="Anterior">‹</button>
+        @for (p of pages(); track p) {
+          <button class="page-btn" [class.page-btn--active]="p === currentPage()" (click)="goToPage(p)">{{ p }}</button>
+        }
+        <button class="page-btn" (click)="goToPage(currentPage() + 1)" [disabled]="currentPage() === lastPage()" title="Siguiente">›</button>
+        <button class="page-btn" (click)="goToPage(lastPage())"         [disabled]="currentPage() === lastPage()" title="Última">»</button>
+      </div>
+    </div>
+  }
+
+</div>
+
+<!-- ═══ Modal Promoción ═══ -->
+@if (showModal()) {
+  <div class="modal-backdrop" (click)="closeModal()">
+    <div class="modal-box modal-box--lg" (click)="$event.stopPropagation()">
+      <div class="modal-box__header">
+        <h3 class="modal-box__title">{{ editingId() ? 'Editar promoción' : 'Crear promoción' }}</h3>
+        <button class="modal-box__close" (click)="closeModal()">✕</button>
+      </div>
+
+      <form [formGroup]="form" (ngSubmit)="save()" class="modal-form">
+
+        <!-- Nombre -->
+        <div class="field-group">
+          <label class="field-group__label">Nombre <span class="required">*</span></label>
+          <input class="field-group__input" [class.field-group__input--error]="fieldError('name')"
+            type="text" placeholder="Ej: Descuento 10%" formControlName="name" />
+          @if (fieldError('name')) { <span class="field-error">{{ fieldError('name') }}</span> }
+        </div>
+
+        <!-- Descripción -->
+        <div class="field-group">
+          <label class="field-group__label">Descripción</label>
+          <textarea class="field-group__input field-group__textarea"
+            formControlName="description" placeholder="Descripción opcional" rows="2"></textarea>
+          @if (fieldError('description')) { <span class="field-error">{{ fieldError('description') }}</span> }
+        </div>
+
+        <!-- Tipo + Valor -->
+        <div class="form-row">
+          <div class="field-group">
+            <label class="field-group__label">Tipo <span class="required">*</span></label>
+            <select class="field-group__input" [class.field-group__input--error]="fieldError('type')"
+              formControlName="type">
+              @for (opt of typeOptions; track opt.value) {
+                <option [value]="opt.value">{{ opt.label }}</option>
+              }
+            </select>
+            @if (fieldError('type')) { <span class="field-error">{{ fieldError('type') }}</span> }
+          </div>
+          <div class="field-group">
+            <label class="field-group__label">
+              Valor @if (needsValue()) { <span class="required">*</span> }
+            </label>
+            <input class="field-group__input" [class.field-group__input--error]="fieldError('value')"
+              type="number" min="0" step="0.01" placeholder="0.00"
+              formControlName="value" [disabled]="!needsValue()" />
+            @if (fieldError('value')) { <span class="field-error">{{ fieldError('value') }}</span> }
+            @if (!needsValue()) { <span class="field-hint">No aplica para este tipo</span> }
+          </div>
+        </div>
+
+        <!-- Fechas -->
+        <div class="form-row">
+          <div class="field-group">
+            <label class="field-group__label">Fecha inicio <span class="required">*</span></label>
+            <input class="field-group__input" [class.field-group__input--error]="fieldError('starts_at')"
+              type="datetime-local" formControlName="starts_at" />
+            @if (fieldError('starts_at')) { <span class="field-error">{{ fieldError('starts_at') }}</span> }
+          </div>
+          <div class="field-group">
+            <label class="field-group__label">Fecha fin <span class="required">*</span></label>
+            <input class="field-group__input" [class.field-group__input--error]="fieldError('ends_at')"
+              type="datetime-local" formControlName="ends_at" />
+            @if (fieldError('ends_at')) { <span class="field-error">{{ fieldError('ends_at') }}</span> }
+          </div>
+        </div>
+
+        <!-- Estado -->
+        <div class="field-group">
+          <label class="field-group__label">Estado</label>
+          <div class="toggle-row">
+            <button type="button" class="toggle" [class.toggle--on]="form.get('is_active')!.value"
+              (click)="form.get('is_active')!.setValue(!form.get('is_active')!.value)">
+              <span class="toggle__thumb"></span>
+            </button>
+            <span class="toggle-label">{{ form.get('is_active')!.value ? 'Activa' : 'Inactiva' }}</span>
+          </div>
+        </div>
+
+        <!-- Productos -->
+        <div class="field-group">
+          <label class="field-group__label">Filtrar por categoría</label>
+          <select class="field-group__input"
+            [ngModel]="selectedCategoryId()" [ngModelOptions]="{standalone: true}"
+            (ngModelChange)="onCategoryChange($event)">
+            <option [ngValue]="null">Todas las categorías</option>
+            @for (cat of categories(); track cat.id) {
+              <option [ngValue]="cat.id">{{ cat.name }}</option>
+            }
+          </select>
+        </div>
+
+        <div class="field-group">
+          <label class="field-group__label">Productos aplicables</label>
+          @if (fieldError('products')) { <span class="field-error">{{ fieldError('products') }}</span> }
+          @if (productsLoading()) {
+            <div class="products-loading"><span class="loading__spinner loading__spinner--sm"></span> Cargando productos...</div>
+          } @else if (activeProducts().length === 0) {
+            <p class="field-hint">No hay productos disponibles para esta categoría</p>
+          } @else {
+            <div class="products-grid">
+              @for (p of activeProducts(); track p.id) {
+                <label class="product-check" [class.product-check--selected]="isProductSelected(p.id)">
+                  <input type="checkbox" [checked]="isProductSelected(p.id)" (change)="toggleProduct(p.id)" />
+                  <span class="product-check__name">{{ p.name }}</span>
+                  <span class="product-check__price">${{ p.price.toFixed(2) }}</span>
+                </label>
+              }
+            </div>
+          }
+        </div>
+
+        <div class="modal-box__actions">
+          <button type="button" class="btn btn--ghost" (click)="closeModal()">Cancelar</button>
+          <button type="submit" class="btn btn--primary" [disabled]="saving() || form.invalid">
+            @if (saving()) { <span class="btn-spinner"></span> } @else { Guardar }
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}
+
+<!-- ═══ Modal eliminar ═══ -->
+@if (toDelete()) {
+  <div class="modal-backdrop" (click)="cancelDelete()">
+    <div class="modal-box modal-box--sm" (click)="$event.stopPropagation()">
+      <p class="modal-box__icon">🗑️</p>
+      <h3 class="modal-box__title">¿Eliminar promoción?</h3>
+      <p class="modal-box__message">¿Estás seguro de eliminar <strong>{{ toDelete()!.name }}</strong>? Esta acción no se puede deshacer.</p>
+      <div class="modal-box__actions">
+        <button class="btn btn--ghost" (click)="cancelDelete()">No, cancelar</button>
+        <button class="btn btn--danger" (click)="doDelete()">Sí, eliminar</button>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- Toast -->
+@if (toast()) {
+  <div class="promo-toast" [class.promo-toast--error]="toast()!.type === 'error'">
+    <span class="promo-toast__icon">{{ toast()!.type === 'success' ? '✅' : '❌' }}</span>
+    <p class="promo-toast__msg">{{ toast()!.message }}</p>
+    <button class="promo-toast__close" (click)="closeToast()">✕</button>
+    <span class="promo-toast__bar"></span>
+  </div>
+}

@@ -1,0 +1,242 @@
+<div class="var-page">
+
+  <!-- Header -->
+  <div class="var-page__header">
+    <div>
+      <h1 class="var-page__title">Variantes</h1>
+      <p class="var-page__subtitle">Gestiona las variantes de productos</p>
+    </div>
+    <div class="header-actions">
+      <div class="import-area">
+        <button class="btn btn--ghost" (click)="downloadTemplate()" [disabled]="downloading()" title="Descargar plantilla Excel">
+          @if (downloading()) { <span class="btn-spinner btn-spinner--dark"></span> } @else { 📅 }
+          Descargar plantilla
+        </button>
+        <label class="btn btn--ghost import-label" [class.import-label--loading]="importing()">
+          📂 Seleccionar Excel
+          <input id="variant-file-input" type="file" accept=".xlsx,.xls" (change)="onFileSelected($event)" [disabled]="importing()" hidden />
+        </label>
+        @if (selectedFile()) {
+          <span class="import-filename">{{ selectedFile()!.name }}</span>
+          <button class="btn btn--ghost import-clear" (click)="clearSelectedFile()" title="Quitar archivo">✕</button>
+          <button class="btn btn--primary" (click)="submitImport()" [disabled]="importing()">
+            @if (importing()) { <span class="btn-spinner"></span> Importando... } @else { ↑ Enviar }
+          </button>
+        }
+        @if (fileError()) {
+          <span class="import-file-error">⚠️ {{ fileError() }}</span>
+        }
+      </div>
+      <button class="btn btn--primary" (click)="openCreate()">
+        <span>＋</span> Crear variante
+      </button>
+    </div>
+  </div>
+
+  <!-- Filtros -->
+  <div class="filters">
+    <input
+      class="filters__input"
+      type="text"
+      placeholder="Buscar por nombre o SKU..."
+      [ngModel]="filterText()"
+      (ngModelChange)="onTextInput($event)" />
+    <select class="filters__select" [ngModel]="filterProductId()" (ngModelChange)="onProductChange($event)">
+      <option [ngValue]="null">Todos los productos</option>
+      @for (p of products(); track p.id) {
+        <option [ngValue]="p.id">{{ p.name }}</option>
+      }
+    </select>
+    @if (filterText() || filterProductId()) {
+      <button class="btn btn--ghost" (click)="clearFilters()">✕ Limpiar</button>
+    }
+  </div>
+
+  <!-- Loading -->
+  @if (loading()) {
+    <div class="var-loading">
+      <span class="var-loading__spinner"></span>
+      <p>Cargando variantes...</p>
+    </div>
+  }
+
+  <!-- Empty -->
+  @if (!loading() && variants().length === 0) {
+    <div class="var-empty">
+      <span class="var-empty__icon">🔀</span>
+      <p>{{ filterText() || filterProductId() ? 'No hay resultados para los filtros aplicados' : 'No hay variantes creadas' }}</p>
+    </div>
+  }
+
+  <!-- Tabla -->
+  @if (!loading() && variants().length > 0) {
+    <div class="table-wrapper">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Producto</th>
+            <th>Nombre variante</th>
+            <th>SKU</th>
+            <th>Precio</th>
+            <th>Costo</th>
+            <th>Código de barras</th>
+            <th>Estado</th>
+            <th>Opciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (v of variants(); track v.id) {
+            <tr>
+              <td data-label="Producto">{{ getProductName(v.product_id) }}</td>
+              <td data-label="Nombre variante"><strong>{{ v.name }}</strong></td>
+              <td data-label="SKU">{{ v.sku }}</td>
+              <td data-label="Precio">${{ v.price }}</td>
+              <td data-label="Costo">${{ v.cost }}</td>
+              <td data-label="Código de barras"><span class="text-muted">{{ v.barcode || '—' }}</span></td>
+              <td data-label="Estado">
+                <button
+                  class="toggle"
+                  [class.toggle--on]="v.is_active"
+                  [disabled]="togglingId() === v.id"
+                  (click)="toggleStatus(v)"
+                  [attr.aria-label]="v.is_active ? 'Desactivar' : 'Activar'">
+                  <span class="toggle__thumb"></span>
+                </button>
+              </td>
+              <td data-label="Opciones">
+                <div class="actions">
+                  <button class="action-btn action-btn--edit"   (click)="openEdit(v)"      title="Editar">✏️</button>
+                  <button class="action-btn action-btn--delete" (click)="confirmDelete(v)" title="Eliminar">🗑️</button>
+                </div>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Paginación -->
+    <div class="pagination">
+      <span class="pagination__info">Mostrando {{ fromRecord() }}–{{ toRecord() }} de {{ total() }} variantes</span>
+      <div class="pagination__controls">
+        <button class="page-btn" (click)="goToPage(1)"               [disabled]="currentPage() === 1"        title="Primera">«</button>
+        <button class="page-btn" (click)="goToPage(currentPage()-1)" [disabled]="currentPage() === 1"        title="Anterior">‹</button>
+        @for (p of pages(); track p) {
+          <button class="page-btn" [class.page-btn--active]="p === currentPage()" (click)="goToPage(p)">{{ p }}</button>
+        }
+        <button class="page-btn" (click)="goToPage(currentPage()+1)" [disabled]="currentPage() === lastPage()" title="Siguiente">›</button>
+        <button class="page-btn" (click)="goToPage(lastPage())"      [disabled]="currentPage() === lastPage()" title="Última">»</button>
+      </div>
+    </div>
+  }
+
+</div>
+
+<!-- Modal crear / editar -->
+@if (showModal()) {
+  <div class="modal-backdrop" (click)="closeModal()">
+    <div class="modal-box" (click)="$event.stopPropagation()">
+
+      <div class="modal-box__header">
+        <h3 class="modal-box__title">{{ editingId() ? 'Editar variante' : 'Crear variante' }}</h3>
+        <button class="modal-box__close" (click)="closeModal()">✕</button>
+      </div>
+
+      <form [formGroup]="form" (ngSubmit)="save()" class="var-form">
+
+        <div class="field-group">
+          <label class="field-group__label">Producto <span class="required">*</span></label>
+          <select class="field-group__input" [class.field-group__input--error]="fieldError('product_id')" formControlName="product_id">
+            <option [value]="null">Seleccionar producto</option>
+            @for (p of products(); track p.id) {
+              <option [value]="p.id">{{ p.name }}</option>
+            }
+          </select>
+          @if (fieldError('product_id')) { <span class="field-error">{{ fieldError('product_id') }}</span> }
+        </div>
+
+        <div class="field-group">
+          <label class="field-group__label">Nombre variante <span class="required">*</span></label>
+          <input class="field-group__input" [class.field-group__input--error]="fieldError('name')"
+            type="text" placeholder="Ej: Talla M / Color Rojo" formControlName="name" />
+          @if (fieldError('name')) { <span class="field-error">{{ fieldError('name') }}</span> }
+        </div>
+
+        <div class="field-group">
+          <label class="field-group__label">SKU <span class="required">*</span></label>
+          <input class="field-group__input" [class.field-group__input--error]="fieldError('sku')"
+            type="text" placeholder="Ej: PROD-001-M-RED" formControlName="sku" />
+          @if (fieldError('sku')) { <span class="field-error">{{ fieldError('sku') }}</span> }
+        </div>
+
+        <div class="form-row">
+          <div class="field-group">
+            <label class="field-group__label">Precio <span class="required">*</span></label>
+            <input class="field-group__input" [class.field-group__input--error]="fieldError('price')"
+              type="number" min="0" step="0.01" formControlName="price" />
+            @if (fieldError('price')) { <span class="field-error">{{ fieldError('price') }}</span> }
+          </div>
+          <div class="field-group">
+            <label class="field-group__label">Costo</label>
+            <input class="field-group__input" [class.field-group__input--error]="fieldError('cost')"
+              type="number" min="0" step="0.01" formControlName="cost" />
+            @if (fieldError('cost')) { <span class="field-error">{{ fieldError('cost') }}</span> }
+          </div>
+        </div>
+
+        <div class="field-group">
+          <label class="field-group__label">Código de barras</label>
+          <input class="field-group__input" [class.field-group__input--error]="fieldError('barcode')"
+            type="text" placeholder="Opcional" formControlName="barcode" />
+          @if (fieldError('barcode')) { <span class="field-error">{{ fieldError('barcode') }}</span> }
+        </div>
+
+        <div class="field-group">
+          <label class="field-group__label">Estado</label>
+          <div class="toggle-row">
+            <button type="button" class="toggle" [class.toggle--on]="form.get('is_active')!.value"
+              (click)="form.get('is_active')!.setValue(!form.get('is_active')!.value)">
+              <span class="toggle__thumb"></span>
+            </button>
+            <span class="toggle-label">{{ form.get('is_active')!.value ? 'Activa' : 'Inactiva' }}</span>
+          </div>
+        </div>
+
+        <div class="modal-box__actions">
+          <button type="button" class="btn btn--ghost" (click)="closeModal()">Cancelar</button>
+          <button type="submit" class="btn btn--primary" [disabled]="saving() || form.invalid">
+            @if (saving()) { <span class="btn-spinner"></span> } @else { Guardar }
+          </button>
+        </div>
+
+      </form>
+    </div>
+  </div>
+}
+
+<!-- Modal eliminar -->
+@if (toDelete()) {
+  <div class="modal-backdrop" (click)="cancelDelete()">
+    <div class="modal-box modal-box--sm" (click)="$event.stopPropagation()">
+      <p class="modal-box__icon">🗑️</p>
+      <h3 class="modal-box__title">¿Eliminar variante?</h3>
+      <p class="modal-box__message">
+        ¿Estás seguro de que deseas eliminar <strong>{{ toDelete()!.name }}</strong>? Esta acción no se puede deshacer.
+      </p>
+      <div class="modal-box__actions">
+        <button class="btn btn--ghost" (click)="cancelDelete()">No, cancelar</button>
+        <button class="btn btn--danger" (click)="doDelete()">Sí, eliminar</button>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- Toast -->
+@if (toast()) {
+  <div class="var-toast" [class.var-toast--error]="toast()!.type === 'error'">
+    <span class="var-toast__icon">{{ toast()!.type === 'success' ? '✅' : '❌' }}</span>
+    <p class="var-toast__msg">{{ toast()!.message }}</p>
+    <button class="var-toast__close" (click)="closeToast()">✕</button>
+    <span class="var-toast__bar"></span>
+  </div>
+}

@@ -1,0 +1,365 @@
+<div class="ing-page">
+
+  <!-- Header -->
+  <div class="ing-page__header">
+    <div>
+      <h1 class="ing-page__title">Ingredientes & Recetas</h1>
+      <p class="ing-page__subtitle">Gestiona ingredientes y recetas de producción</p>
+    </div>
+  </div>
+
+  <!-- Tabs -->
+  <div class="tabs">
+    <button class="tab-btn" [class.tab-btn--active]="activeTab() === 'ingredients'" (click)="setTab('ingredients')">
+      🧂 Ingredientes
+    </button>
+    <button class="tab-btn" [class.tab-btn--active]="activeTab() === 'recipes'" (click)="setTab('recipes')">
+      📋 Recetas
+    </button>
+  </div>
+
+  <!-- ═══════════════ TAB INGREDIENTES ═══════════════ -->
+  @if (activeTab() === 'ingredients') {
+    <div class="tab-content">
+
+      <div class="tab-content__toolbar">
+        <input class="filters__input" type="text" placeholder="Buscar por nombre..."
+          [ngModel]="ingFilterText()" (ngModelChange)="onIngTextInput($event)" />
+        <button class="btn btn--primary"
+          [disabled]="!productCount()"
+          [title]="!productCount() ? 'No hay productos creados' : ''"
+          (click)="openCreateIng()">
+          <span>＋</span> Crear ingrediente
+        </button>
+      </div>
+
+      @if (ingLoading()) {
+        <div class="loading"><span class="loading__spinner"></span><p>Cargando ingredientes...</p></div>
+      }
+
+      @if (!ingLoading() && ingredients().length === 0) {
+        <div class="empty">
+          <span class="empty__icon">🧂</span>
+          <p>{{ ingFilterText() ? 'No hay resultados para la búsqueda' : 'No hay ingredientes creados' }}</p>
+        </div>
+      }
+
+      @if (!ingLoading() && ingredients().length > 0) {
+        <div class="table-wrapper">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Nombre</th>
+                <th>SKU</th>
+                <th>Unidad</th>
+                <th>Costo</th>
+                <th>Categoría</th>
+                <th>Estado</th>
+                <th>Opciones</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (item of ingredients(); track item.id) {
+                <tr>
+                  <td data-label="Nombre"><strong>{{ item.name }}</strong></td>
+                  <td data-label="SKU"><span class="text-muted">{{ item.sku || '—' }}</span></td>
+                  <td data-label="Unidad">{{ item.unit }}</td>
+                  <td data-label="Costo">${{ item.cost }}</td>
+                  <td data-label="Categoría"><span class="text-muted">{{ item.category_name || '—' }}</span></td>
+                  <td data-label="Estado">
+                    <button class="toggle" [class.toggle--on]="item.is_active"
+                      [disabled]="togglingIngId() === item.id"
+                      (click)="toggleIngStatus(item)"
+                      [attr.aria-label]="item.is_active ? 'Desactivar' : 'Activar'">
+                      <span class="toggle__thumb"></span>
+                    </button>
+                  </td>
+                  <td data-label="Opciones">
+                    <div class="actions">
+                      <button class="action-btn action-btn--edit"   (click)="openEditIng(item)"      title="Editar">✏️</button>
+                      <button class="action-btn action-btn--delete" (click)="confirmDeleteIng(item)" title="Eliminar">🗑️</button>
+                    </div>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+
+        <div class="pagination">
+          <span class="pagination__info">Mostrando {{ ingFrom() }}–{{ ingTo() }} de {{ ingTotal() }} ingredientes</span>
+          <div class="pagination__controls">
+            <button class="page-btn" (click)="goToIngPage(1)"                    [disabled]="ingCurrentPage() === 1"           title="Primera">«</button>
+            <button class="page-btn" (click)="goToIngPage(ingCurrentPage() - 1)" [disabled]="ingCurrentPage() === 1"           title="Anterior">‹</button>
+            @for (p of ingPages(); track p) {
+              <button class="page-btn" [class.page-btn--active]="p === ingCurrentPage()" (click)="goToIngPage(p)">{{ p }}</button>
+            }
+            <button class="page-btn" (click)="goToIngPage(ingCurrentPage() + 1)" [disabled]="ingCurrentPage() === ingLastPage()" title="Siguiente">›</button>
+            <button class="page-btn" (click)="goToIngPage(ingLastPage())"         [disabled]="ingCurrentPage() === ingLastPage()" title="Última">»</button>
+          </div>
+        </div>
+      }
+
+    </div>
+  }
+
+  <!-- ═══════════════ TAB RECETAS ═══════════════ -->
+  @if (activeTab() === 'recipes') {
+    <div class="tab-content">
+
+      <div class="tab-content__toolbar">
+        <input class="filters__input" type="text" placeholder="Buscar por nombre..."
+          [ngModel]="recFilterText()" (ngModelChange)="onRecTextInput($event)" />
+        <button class="btn btn--primary" (click)="openCreateRec()">
+          <span>＋</span> Crear receta
+        </button>
+      </div>
+
+      @if (recLoading()) {
+        <div class="loading"><span class="loading__spinner"></span><p>Cargando recetas...</p></div>
+      }
+
+      @if (!recLoading() && recipes().length === 0) {
+        <div class="empty">
+          <span class="empty__icon">📋</span>
+          <p>{{ recFilterText() ? 'No hay resultados para la búsqueda' : 'No hay recetas creadas' }}</p>
+        </div>
+      }
+
+      @if (!recLoading() && recipes().length > 0) {
+        <div class="recipes-grid">
+          @for (recipe of recipes(); track recipe.id) {
+            <div class="recipe-card">
+              <div class="recipe-card__header">
+                <h3 class="recipe-card__name">{{ recipe.name }}</h3>
+                <button class="toggle toggle--sm" [class.toggle--on]="recipe.is_active"
+                  [disabled]="togglingRecId() === recipe.id"
+                  (click)="toggleRecStatus(recipe)">
+                  <span class="toggle__thumb"></span>
+                </button>
+              </div>
+              @if (recipe.description) {
+                <p class="recipe-card__desc">{{ recipe.description }}</p>
+              }
+              <div class="recipe-card__meta">
+                <span class="recipe-card__badge">
+                  🧂 {{ recipe.ingredients_count ?? recipe.ingredients?.length ?? 0 }} ingrediente{{ (recipe.ingredients_count ?? recipe.ingredients?.length ?? 0) !== 1 ? 's' : '' }}
+                </span>
+                <span class="recipe-card__status" [class.recipe-card__status--active]="recipe.is_active">
+                  {{ recipe.is_active ? 'Activa' : 'Inactiva' }}
+                </span>
+              </div>
+              <div class="recipe-card__actions">
+                <button class="btn btn--ghost btn--sm" (click)="openEditRec(recipe)">✏️ Editar</button>
+                <button class="btn btn--ghost btn--sm btn--danger-ghost" (click)="confirmDeleteRec(recipe)">🗑️ Eliminar</button>
+              </div>
+            </div>
+          }
+        </div>
+
+        <div class="pagination">
+          <span class="pagination__info">Mostrando {{ recFrom() }}–{{ recTo() }} de {{ recTotal() }} recetas</span>
+          <div class="pagination__controls">
+            <button class="page-btn" (click)="goToRecPage(1)"                    [disabled]="recCurrentPage() === 1"           title="Primera">«</button>
+            <button class="page-btn" (click)="goToRecPage(recCurrentPage() - 1)" [disabled]="recCurrentPage() === 1"           title="Anterior">‹</button>
+            @for (p of recPages(); track p) {
+              <button class="page-btn" [class.page-btn--active]="p === recCurrentPage()" (click)="goToRecPage(p)">{{ p }}</button>
+            }
+            <button class="page-btn" (click)="goToRecPage(recCurrentPage() + 1)" [disabled]="recCurrentPage() === recLastPage()" title="Siguiente">›</button>
+            <button class="page-btn" (click)="goToRecPage(recLastPage())"         [disabled]="recCurrentPage() === recLastPage()" title="Última">»</button>
+          </div>
+        </div>
+      }
+
+    </div>
+  }
+
+</div>
+
+<!-- ═══ Modal Ingrediente ═══ -->
+@if (showIngModal()) {
+  <div class="modal-backdrop" (click)="closeIngModal()">
+    <div class="modal-box" (click)="$event.stopPropagation()">
+      <div class="modal-box__header">
+        <h3 class="modal-box__title">{{ editingIngId() ? 'Editar ingrediente' : 'Crear ingrediente' }}</h3>
+        <button class="modal-box__close" (click)="closeIngModal()">✕</button>
+      </div>
+      <form [formGroup]="ingForm" (ngSubmit)="saveIng()" class="modal-form">
+
+        <div class="field-group">
+          <label class="field-group__label">Nombre <span class="required">*</span></label>
+          <input class="field-group__input" [class.field-group__input--error]="ingFieldError('name')"
+            type="text" placeholder="Ej: Harina de trigo" formControlName="name" />
+          @if (ingFieldError('name')) { <span class="field-error">{{ ingFieldError('name') }}</span> }
+        </div>
+
+        <div class="form-row">
+          <div class="field-group">
+            <label class="field-group__label">Unidad <span class="required">*</span></label>
+            <input class="field-group__input" [class.field-group__input--error]="ingFieldError('unit')"
+              type="text" placeholder="Ej: kg, lt, und" formControlName="unit" />
+            @if (ingFieldError('unit')) { <span class="field-error">{{ ingFieldError('unit') }}</span> }
+          </div>
+          <div class="field-group">
+            <label class="field-group__label">Costo <span class="required">*</span></label>
+            <input class="field-group__input" [class.field-group__input--error]="ingFieldError('cost')"
+              type="number" min="0" step="0.01" formControlName="cost" />
+            @if (ingFieldError('cost')) { <span class="field-error">{{ ingFieldError('cost') }}</span> }
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="field-group">
+            <label class="field-group__label">SKU</label>
+            <input class="field-group__input" type="text" placeholder="Opcional" formControlName="sku" />
+          </div>
+          <div class="field-group">
+            <label class="field-group__label">Categoría</label>
+            <select class="field-group__input" formControlName="category_id">
+              <option [value]="null">Sin categoría</option>
+              @for (cat of categories(); track cat.id) {
+                <option [value]="cat.id">{{ cat.name }}</option>
+              }
+            </select>
+          </div>
+        </div>
+
+        <div class="field-group">
+          <label class="field-group__label">Estado</label>
+          <div class="toggle-row">
+            <button type="button" class="toggle" [class.toggle--on]="ingForm.get('is_active')!.value"
+              (click)="ingForm.get('is_active')!.setValue(!ingForm.get('is_active')!.value)">
+              <span class="toggle__thumb"></span>
+            </button>
+            <span class="toggle-label">{{ ingForm.get('is_active')!.value ? 'Activo' : 'Inactivo' }}</span>
+          </div>
+        </div>
+
+        <div class="modal-box__actions">
+          <button type="button" class="btn btn--ghost" (click)="closeIngModal()">Cancelar</button>
+          <button type="submit" class="btn btn--primary" [disabled]="savingIng() || ingForm.invalid">
+            @if (savingIng()) { <span class="btn-spinner"></span> } @else { Guardar }
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}
+
+<!-- ═══ Modal Receta ═══ -->
+@if (showRecModal()) {
+  <div class="modal-backdrop" (click)="closeRecModal()">
+    <div class="modal-box modal-box--lg" (click)="$event.stopPropagation()">
+      <div class="modal-box__header">
+        <h3 class="modal-box__title">{{ editingRecId() ? 'Editar receta' : 'Crear receta' }}</h3>
+        <button class="modal-box__close" (click)="closeRecModal()">✕</button>
+      </div>
+      <form [formGroup]="recForm" (ngSubmit)="saveRec()" class="modal-form">
+
+        <div class="form-row">
+          <div class="field-group">
+            <label class="field-group__label">Nombre <span class="required">*</span></label>
+            <input class="field-group__input" [class.field-group__input--error]="recFieldError('name')"
+              type="text" placeholder="Ej: Masa para pizza" formControlName="name" />
+            @if (recFieldError('name')) { <span class="field-error">{{ recFieldError('name') }}</span> }
+          </div>
+          <div class="field-group">
+            <label class="field-group__label">Estado</label>
+            <div class="toggle-row" style="padding-top: 6px">
+              <button type="button" class="toggle" [class.toggle--on]="recForm.get('is_active')!.value"
+                (click)="recForm.get('is_active')!.setValue(!recForm.get('is_active')!.value)">
+                <span class="toggle__thumb"></span>
+              </button>
+              <span class="toggle-label">{{ recForm.get('is_active')!.value ? 'Activa' : 'Inactiva' }}</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="field-group">
+          <label class="field-group__label">Descripción</label>
+          <textarea class="field-group__input field-group__textarea"
+            formControlName="description" placeholder="Descripción opcional" rows="2"></textarea>
+        </div>
+
+        <!-- Tabla ingredientes -->
+        <div class="rec-ing-section">
+          <div class="rec-ing-section__header">
+            <span class="field-group__label">Ingredientes</span>
+            <button type="button" class="btn btn--ghost btn--sm" (click)="addRecIngredient()">＋ Agregar</button>
+          </div>
+
+          <div class="rec-ing-table">
+            <div class="rec-ing-table__head">
+              <span>Ingrediente</span>
+              <span>Cantidad</span>
+              <span>Unidad</span>
+              <span>Total</span>
+              <span></span>
+            </div>
+            @for (row of recIngredients.controls; track $index) {
+              <div class="rec-ing-table__row" [formGroup]="$any(row)">
+                <select class="field-group__input" formControlName="ingredient_id">
+                  <option [ngValue]="null">Seleccionar</option>
+                  @for (ing of activeIngredients(); track ing.id) {
+                    <option [ngValue]="ing.id">{{ ing.name }}</option>
+                  }
+                </select>
+                <input class="field-group__input" type="number" min="0" step="0.01" formControlName="quantity" placeholder="0" />
+                <input class="field-group__input" type="text" formControlName="unit" placeholder="kg" />
+                <input class="field-group__input" type="number" min="0" step="0.01" formControlName="total" placeholder="0" />
+                <button type="button" class="remove-btn" (click)="removeRecIngredient($index)" title="Quitar">✕</button>
+              </div>
+            }
+          </div>
+        </div>
+
+        <div class="modal-box__actions">
+          <button type="button" class="btn btn--ghost" (click)="closeRecModal()">Cancelar</button>
+          <button type="submit" class="btn btn--primary" [disabled]="savingRec() || recForm.invalid">
+            @if (savingRec()) { <span class="btn-spinner"></span> } @else { Guardar }
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}
+
+<!-- ═══ Modal eliminar ingrediente ═══ -->
+@if (toDeleteIng()) {
+  <div class="modal-backdrop" (click)="cancelDeleteIng()">
+    <div class="modal-box modal-box--sm" (click)="$event.stopPropagation()">
+      <p class="modal-box__icon">🗑️</p>
+      <h3 class="modal-box__title">¿Eliminar ingrediente?</h3>
+      <p class="modal-box__message">¿Estás seguro de eliminar <strong>{{ toDeleteIng()!.name }}</strong>? Esta acción no se puede deshacer.</p>
+      <div class="modal-box__actions">
+        <button class="btn btn--ghost" (click)="cancelDeleteIng()">No, cancelar</button>
+        <button class="btn btn--danger" (click)="doDeleteIng()">Sí, eliminar</button>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- ═══ Modal eliminar receta ═══ -->
+@if (toDeleteRec()) {
+  <div class="modal-backdrop" (click)="cancelDeleteRec()">
+    <div class="modal-box modal-box--sm" (click)="$event.stopPropagation()">
+      <p class="modal-box__icon">🗑️</p>
+      <h3 class="modal-box__title">¿Eliminar receta?</h3>
+      <p class="modal-box__message">¿Estás seguro de eliminar <strong>{{ toDeleteRec()!.name }}</strong>? Esta acción no se puede deshacer.</p>
+      <div class="modal-box__actions">
+        <button class="btn btn--ghost" (click)="cancelDeleteRec()">No, cancelar</button>
+        <button class="btn btn--danger" (click)="doDeleteRec()">Sí, eliminar</button>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- Toast -->
+@if (toast()) {
+  <div class="ing-toast" [class.ing-toast--error]="toast()!.type === 'error'">
+    <span class="ing-toast__icon">{{ toast()!.type === 'success' ? '✅' : '❌' }}</span>
+    <p class="ing-toast__msg">{{ toast()!.message }}</p>
+    <button class="ing-toast__close" (click)="closeToast()">✕</button>
+    <span class="ing-toast__bar"></span>
+  </div>
+}

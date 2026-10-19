@@ -1,0 +1,200 @@
+<div class="exp-page">
+
+  <!-- Header -->
+  <div class="exp-page__header">
+    <div>
+      <h1 class="exp-page__title">Vencimientos</h1>
+      <p class="exp-page__subtitle">Gestiona lotes y fechas de vencimiento del inventario</p>
+    </div>
+    <button class="btn btn--primary" (click)="openCreate()">＋ Nuevo lote</button>
+  </div>
+
+  <!-- Filters -->
+  <div class="exp-filters">
+    <input class="exp-filters__search" type="text" placeholder="Buscar por producto, lote o SKU..."
+      [ngModel]="filterText()" (ngModelChange)="filterText.set($event)" />
+
+    <select class="exp-filters__select" [ngModel]="filterWarehouse()" (ngModelChange)="filterWarehouse.set($event ? +$event : null)">
+      <option [ngValue]="null">Todas las bodegas</option>
+      @for (w of warehouses(); track w.id) {
+        <option [ngValue]="w.id">{{ w.name }}</option>
+      }
+    </select>
+
+    <select class="exp-filters__select" [ngModel]="filterProduct()" (ngModelChange)="filterProduct.set($event ? +$event : null)">
+      <option [ngValue]="null">Todos los productos</option>
+      @for (p of products(); track p.id) {
+        <option [ngValue]="p.id">{{ p.name }}</option>
+      }
+    </select>
+
+    <select class="exp-filters__select" [ngModel]="filterFlag()" (ngModelChange)="filterFlag.set($event)">
+      @for (opt of flagOptions; track opt.value) {
+        <option [value]="opt.value">{{ opt.label }}</option>
+      }
+    </select>
+  </div>
+
+  @if (loading()) {
+    <div class="loading"><span class="loading__spinner"></span><p>Cargando lotes...</p></div>
+  } @else if (filteredLots().length === 0) {
+    <div class="empty"><span class="empty__icon">📦</span><p>No hay lotes para los filtros seleccionados</p></div>
+  } @else {
+    <div class="table-wrapper">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Producto</th>
+            <th>SKU</th>
+            <th>Lote</th>
+            <th>Bodega</th>
+            <th>Cantidad</th>
+            <th>Stock</th>
+            <th>Costo unitario</th>
+            <th>Fecha vencimiento</th>
+            <th>Estado</th>
+            <th>Opciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (lot of filteredLots(); track lot.id) {
+            <tr [class.row--expired]="lot.expiration_flag === 'expired'"
+                [class.row--warning]="lot.expiration_flag === 'expires_30'">
+              <td data-label="Producto"><strong>{{ lot.product_name ?? getProductName(lot.product_id) }}</strong></td>
+              <td data-label="SKU"><span class="text-muted">{{ lot.sku || '—' }}</span></td>
+              <td data-label="Lote"><span class="lot-number">{{ lot.lot_number }}</span></td>
+              <td data-label="Bodega"><span class="text-muted">{{ getWarehouseName(lot.warehouse_id) }}</span></td>
+              <td data-label="Cantidad"><span class="qty-badge">{{ +lot.quantity | number:'1.0-2' }}</span></td>
+              <td data-label="Stock"><span class="text-muted">{{ lot.stock_quantity ? (+lot.stock_quantity | number:'1.0-2') : '—' }}</span></td>
+              <td data-label="Costo unitario"><span class="text-muted">{{ lot.unit_cost ? formatCurrency(lot.unit_cost) : '—' }}</span></td>
+              <td data-label="Fecha vencimiento">
+                @if (lot.expiration_date) {
+                  <span class="date-cell">{{ lot.expiration_date | date:'dd/MM/yyyy' }}</span>
+                } @else {
+                  <span class="text-muted">—</span>
+                }
+              </td>
+              <td data-label="Estado">
+                <span class="flag-badge" [class]="flagBadge(lot.expiration_flag).cls">
+                  {{ flagBadge(lot.expiration_flag).label }}
+                </span>
+              </td>
+              <td data-label="Opciones">
+                <div class="actions">
+                  <button class="action-btn action-btn--edit"   (click)="openEdit(lot)"      title="Editar">✏️</button>
+                  <button class="action-btn action-btn--delete" (click)="confirmDelete(lot)"  title="Eliminar">🗑️</button>
+                </div>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+
+</div>
+
+<!-- ═══ Modal Lote ═══ -->
+@if (showModal()) {
+  <div class="modal-backdrop" (click)="closeModal()">
+    <div class="modal-box modal-box--lg" (click)="$event.stopPropagation()">
+      <div class="modal-box__header">
+        <h3 class="modal-box__title">{{ editingId() ? 'Editar lote' : 'Nuevo lote' }}</h3>
+        <button class="modal-box__close" (click)="closeModal()">✕</button>
+      </div>
+      <form [formGroup]="form" (ngSubmit)="save()" class="modal-form">
+
+        <div class="form-row">
+          <div class="field-group">
+            <label class="field-group__label">Bodega <span class="required">*</span></label>
+            <select class="field-group__input" [class.field-group__input--error]="fieldError('warehouse_id')"
+              formControlName="warehouse_id" (change)="onProductOrWarehouseChange()">
+              <option [ngValue]="null">Seleccionar bodega...</option>
+              @for (w of warehouses(); track w.id) {
+                <option [ngValue]="w.id">{{ w.name }}</option>
+              }
+            </select>
+            @if (fieldError('warehouse_id')) { <span class="field-error">{{ fieldError('warehouse_id') }}</span> }
+          </div>
+          <div class="field-group">
+            <label class="field-group__label">Producto <span class="required">*</span></label>
+            <select class="field-group__input" [class.field-group__input--error]="fieldError('product_id')"
+              formControlName="product_id" (change)="onProductOrWarehouseChange()">
+              <option [ngValue]="null">Seleccionar producto...</option>
+              @for (p of products(); track p.id) {
+                <option [ngValue]="p.id">{{ p.name }}</option>
+              }
+            </select>
+            @if (fieldError('product_id')) { <span class="field-error">{{ fieldError('product_id') }}</span> }
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="field-group">
+            <label class="field-group__label">Número de lote <span class="required">*</span></label>
+            <input class="field-group__input" [class.field-group__input--error]="fieldError('lot_number')"
+              type="text" placeholder="Ej: LOT-2026-001" formControlName="lot_number" maxlength="100" />
+            @if (fieldError('lot_number')) { <span class="field-error">{{ fieldError('lot_number') }}</span> }
+          </div>
+          <div class="field-group">
+            <label class="field-group__label">Cantidad <span class="required">*</span></label>
+            <input class="field-group__input" [class.field-group__input--error]="fieldError('quantity')"
+              type="number" min="0" step="0.0001" placeholder="0" formControlName="quantity"
+              [max]="maxQuantity() ?? null" />
+            @if (maxQuantity() !== null) {
+              <span class="field-hint">Disponible en inventario: {{ maxQuantity() | number:'1.0-2' }}</span>
+            }
+            @if (fieldError('quantity')) { <span class="field-error">{{ fieldError('quantity') }}</span> }
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="field-group">
+            <label class="field-group__label">Fecha de vencimiento</label>
+            <input class="field-group__input" [class.field-group__input--error]="fieldError('expiration_date')"
+              type="date" formControlName="expiration_date" />
+            @if (fieldError('expiration_date')) { <span class="field-error">{{ fieldError('expiration_date') }}</span> }
+          </div>
+          <div class="field-group">
+            <label class="field-group__label">Costo unitario</label>
+            <input class="field-group__input" [class.field-group__input--error]="fieldError('unit_cost')"
+              type="number" min="0" step="0.01" placeholder="0.00" formControlName="unit_cost" />
+            @if (fieldError('unit_cost')) { <span class="field-error">{{ fieldError('unit_cost') }}</span> }
+          </div>
+        </div>
+
+        <div class="modal-box__actions">
+          <button type="button" class="btn btn--ghost" (click)="closeModal()">Cancelar</button>
+          <button type="submit" class="btn btn--primary" [disabled]="saving() || form.invalid">
+            @if (saving()) { <span class="btn-spinner"></span> } @else { Guardar }
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}
+
+<!-- ═══ Modal eliminar ═══ -->
+@if (toDelete()) {
+  <div class="modal-backdrop" (click)="cancelDelete()">
+    <div class="modal-box modal-box--sm" (click)="$event.stopPropagation()">
+      <p class="modal-box__icon">🗑️</p>
+      <h3 class="modal-box__title">¿Eliminar lote?</h3>
+      <p class="modal-box__message">¿Estás seguro de eliminar el lote <strong>{{ toDelete()!.lot_number }}</strong>? Esta acción no se puede deshacer.</p>
+      <div class="modal-box__actions">
+        <button class="btn btn--ghost" (click)="cancelDelete()">No, cancelar</button>
+        <button class="btn btn--danger" (click)="doDelete()">Sí, eliminar</button>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- Toast -->
+@if (toast()) {
+  <div class="exp-toast" [class.exp-toast--error]="toast()!.type === 'error'">
+    <span class="exp-toast__icon">{{ toast()!.type === 'success' ? '✅' : '❌' }}</span>
+    <p class="exp-toast__msg">{{ toast()!.message }}</p>
+    <button class="exp-toast__close" (click)="closeToast()">✕</button>
+    <span class="exp-toast__bar"></span>
+  </div>
+}

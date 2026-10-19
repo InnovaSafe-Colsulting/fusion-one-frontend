@@ -4,9 +4,9 @@ import { Injectable } from '@angular/core';
 export class TenantService {
   private tenantId: string | null = null;
 
-  setTenantId(id: string): void {
-    this.tenantId = id;
-    localStorage.setItem('tenantId', id);
+  setTenantId(id: string | number): void {
+    this.tenantId = String(id);
+    localStorage.setItem('tenantId', String(id));
   }
 
   getTenantId(): string | null {

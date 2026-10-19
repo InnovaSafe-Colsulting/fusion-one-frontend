@@ -20,10 +20,11 @@ export class SidebarComponent implements OnInit {
   closeSidebar = output();
 
   navItems = signal<MenuItem[]>([]);
-  expandedItem = signal<number | null>(null);
-  activeSlug = signal<string | null>(null);
+  expandedItem  = signal<number | null>(null);
+  expandedGroup = signal<number | null>(null);
+  activeSlug    = signal<string | null>(null);
 
-  private readonly HIDDEN_SLUGS = new Set(['billing']);
+  private readonly HIDDEN_SLUGS = new Set(['billing', 'taxes', 'numbering', 'currencies', 'pos-settings', 'pos-config', 'recipes', 'adjustments', 'transfers', 'entries', 'exits', 'average-cost']);
 
   private filterMenu(items: MenuItem[]): MenuItem[] {
     return items.map(item => ({
@@ -39,14 +40,8 @@ export class SidebarComponent implements OnInit {
 
   ngOnInit(): void {
     this.menuService.getMenu().subscribe({
-      next: items => {
-        console.log('[Menu] items:', items);
-        this.navItems.set(this.filterMenu(items));
-      },
-      error: err => {
-        console.error('[Menu] error:', err);
-        this.navItems.set([]);
-      },
+      next: items => this.navItems.set(this.filterMenu(items)),
+      error: ()   => this.navItems.set([]),
     });
 
     this.router.events.pipe(

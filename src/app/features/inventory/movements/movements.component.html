@@ -1,0 +1,333 @@
+<div class="inv-page">
+
+  <!-- Header -->
+  <div class="inv-page__header">
+    <div>
+      <h1 class="inv-page__title">Movimientos de inventario</h1>
+      <p class="inv-page__subtitle">Gestiona el inventario y registra entradas y salidas</p>
+    </div>
+  </div>
+
+  <!-- Summary card -->
+  <div class="summary-bar">
+    <div class="summary-card">
+      <span class="summary-card__icon">📦</span>
+      <div class="summary-card__info">
+        <span class="summary-card__label">Total inventario (costo promedio)</span>
+        <span class="summary-card__value">{{ formatCurrency(totalCost()) }}</span>
+      </div>
+    </div>
+    <div class="summary-card">
+      <span class="summary-card__icon">🔢</span>
+      <div class="summary-card__info">
+        <span class="summary-card__label">Registros totales</span>
+        <span class="summary-card__value">{{ inventory().length }}</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toolbar -->
+  <div class="toolbar">
+    <input class="toolbar__input" type="text" placeholder="Buscar por bodega o producto..."
+      [ngModel]="filterText()" (ngModelChange)="onSearch($event)" />
+    <button class="btn btn--secondary" [disabled]="!canAdd()" (click)="openMovModal()">🔄 Movimientos</button>
+    <button class="btn btn--primary" [disabled]="!canAdd()" (click)="openCreateInv()">＋ Agregar al inventario</button>
+  </div>
+
+  @if (loading()) {
+    <div class="loading"><span class="loading__spinner"></span><p>Cargando inventario...</p></div>
+  } @else if (filteredInventory().length === 0) {
+    <div class="empty"><span class="empty__icon">📦</span><p>No hay registros de inventario</p></div>
+  } @else {
+    <div class="table-wrapper">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Bodega</th>
+            <th>Producto</th>
+            <th>Cantidad</th>
+            <th>Cant. reservada</th>
+            <th>Reserva</th>
+            <th>Costo promedio</th>
+            <th>Stock mínimo</th>
+            <th>Opciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (inv of filteredInventory(); track inv.id) {
+            <tr>
+              <td data-label="Bodega"><span class="warehouse-name">{{ getWarehouseName(inv.warehouse_id) }}</span></td>
+              <td data-label="Producto"><strong>{{ getProductName(inv.product_id) }}</strong></td>
+              <td data-label="Cantidad">
+                <span class="qty-badge" [class.qty-badge--low]="inv.min_stock && (+inv.quantity - +inv.reserved_quantity) <= +inv.min_stock!">
+                  {{ +inv.quantity - +inv.reserved_quantity | number:'1.0-2' }}
+                </span>
+              </td>
+              <td data-label="Cant. reservada"><span class="text-muted">{{ +inv.reserved_quantity | number:'1.0-2' }}</span></td>
+              <td data-label="Reserva">
+                @if (hasActiveReserve(inv)) {
+                  <span class="reserve-badge" [class.reserve-badge--expired]="reserveRemainingMs(inv) <= 0">
+                    ⏱ {{ reserveTimeLabel(inv) }}
+                  </span>
+                } @else {
+                  <span class="text-muted">—</span>
+                }
+              </td>
+              <td data-label="Costo promedio"><span class="cost-value">{{ formatCurrency(inv.average_cost) }}</span></td>
+              <td data-label="Stock mínimo"><span class="text-muted">{{ inv.min_stock ? (+inv.min_stock | number:'1.0-2') : '—' }}</span></td>
+              <td data-label="Opciones">
+                <div class="actions">
+                  @if (hasActiveReserve(inv)) {
+                    <button class="action-btn action-btn--accept"
+                      [disabled]="acceptingReserveId() === inv.id"
+                      (click)="acceptReserve(inv)" title="Aceptar reserva">✅</button>
+                  }
+                  <button class="action-btn action-btn--reserve" (click)="openReserveModal(inv)" title="Reservar inventario">📋</button>
+                  <button class="action-btn action-btn--mov"    (click)="openMovModal(inv)"     title="Movimiento">🔄</button>
+                  <button class="action-btn action-btn--edit"   (click)="openEditInv(inv)"      title="Editar">✏️</button>
+                  <button class="action-btn action-btn--delete" (click)="confirmDeleteInv(inv)" title="Eliminar">🗑️</button>
+                </div>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+
+</div>
+
+<!-- ═══ Modal Inventario ═══ -->
+@if (showInvModal()) {
+  <div class="modal-backdrop" (click)="closeInvModal()">
+    <div class="modal-box" (click)="$event.stopPropagation()">
+      <div class="modal-box__header">
+        <h3 class="modal-box__title">{{ editingInvId() ? 'Editar registro' : 'Agregar al inventario' }}</h3>
+        <button class="modal-box__close" (click)="closeInvModal()">✕</button>
+      </div>
+      <form [formGroup]="invForm" (ngSubmit)="saveInv()" class="modal-form">
+
+        <div class="form-row">
+          <div class="field-group">
+            <label class="field-group__label">Bodega <span class="required">*</span></label>
+            <select class="field-group__input" [class.field-group__input--error]="invFieldError('warehouse_id')"
+              formControlName="warehouse_id">
+              <option [ngValue]="null">Seleccionar bodega...</option>
+              @for (w of warehouses(); track w.id) {
+                <option [ngValue]="w.id">{{ w.name }}</option>
+              }
+            </select>
+            @if (invFieldError('warehouse_id')) { <span class="field-error">{{ invFieldError('warehouse_id') }}</span> }
+          </div>
+          <div class="field-group">
+            <label class="field-group__label">Producto <span class="required">*</span></label>
+            <select class="field-group__input" [class.field-group__input--error]="invFieldError('product_id')"
+              formControlName="product_id">
+              <option [ngValue]="null">Seleccionar producto...</option>
+              @for (p of products(); track p.id) {
+                <option [ngValue]="p.id">{{ p.name }}</option>
+              }
+            </select>
+            @if (invFieldError('product_id')) { <span class="field-error">{{ invFieldError('product_id') }}</span> }
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="field-group">
+            <label class="field-group__label">Cantidad <span class="required">*</span></label>
+            <input class="field-group__input" [class.field-group__input--error]="invFieldError('quantity')"
+              type="number" min="0" step="0.0001" formControlName="quantity" />
+            @if (invFieldError('quantity')) { <span class="field-error">{{ invFieldError('quantity') }}</span> }
+          </div>
+          <div class="field-group">
+            <label class="field-group__label">Costo promedio</label>
+            <input class="field-group__input" [class.field-group__input--error]="invFieldError('average_cost')"
+              type="number" min="0" step="0.01" formControlName="average_cost" />
+            @if (invFieldError('average_cost')) { <span class="field-error">{{ invFieldError('average_cost') }}</span> }
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="field-group">
+            <label class="field-group__label">Stock mínimo</label>
+            <input class="field-group__input" [class.field-group__input--error]="invFieldError('min_stock')"
+              type="number" min="0" step="0.0001" formControlName="min_stock" />
+            @if (invFieldError('min_stock')) { <span class="field-error">{{ invFieldError('min_stock') }}</span> }
+          </div>
+        </div>
+
+        <div class="modal-box__actions">
+          <button type="button" class="btn btn--ghost" (click)="closeInvModal()">Cancelar</button>
+          <button type="submit" class="btn btn--primary" [disabled]="savingInv() || invForm.invalid">
+            @if (savingInv()) { <span class="btn-spinner"></span> } @else { Guardar }
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}
+
+<!-- ═══ Modal Movimiento ═══ -->
+@if (showMovModal()) {
+  <div class="modal-backdrop" (click)="closeMovModal()">
+    <div class="modal-box modal-box--lg" (click)="$event.stopPropagation()">
+      <div class="modal-box__header">
+        <h3 class="modal-box__title">Registrar movimiento</h3>
+        <button class="modal-box__close" (click)="closeMovModal()">✕</button>
+      </div>
+      <form [formGroup]="movForm" (ngSubmit)="saveMov()" class="modal-form">
+
+        <div class="form-row">
+          <div class="field-group">
+            <label class="field-group__label">Tipo de movimiento <span class="required">*</span></label>
+            <select class="field-group__input" [class.field-group__input--error]="movFieldError('type')"
+              formControlName="type">
+              @for (opt of movTypeOptions; track opt.value) {
+                <option [value]="opt.value">{{ opt.label }}</option>
+              }
+            </select>
+            @if (movFieldError('type')) { <span class="field-error">{{ movFieldError('type') }}</span> }
+          </div>
+          <div class="field-group">
+            <label class="field-group__label">Bodega <span class="required">*</span></label>
+            <select class="field-group__input" [class.field-group__input--error]="movFieldError('warehouse_id')"
+              formControlName="warehouse_id">
+              <option [ngValue]="null">Seleccionar bodega...</option>
+              @for (w of warehouses(); track w.id) {
+                <option [ngValue]="w.id">{{ w.name }}</option>
+              }
+            </select>
+            @if (movFieldError('warehouse_id')) { <span class="field-error">{{ movFieldError('warehouse_id') }}</span> }
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="field-group">
+            <label class="field-group__label">Producto <span class="required">*</span></label>
+            <select class="field-group__input" [class.field-group__input--error]="movFieldError('product_id')"
+              formControlName="product_id" (change)="onMovProductChange()">
+              <option [ngValue]="null">Seleccionar producto...</option>
+              @for (p of products(); track p.id) {
+                <option [ngValue]="p.id">{{ p.name }}</option>
+              }
+            </select>
+            @if (movFieldError('product_id')) { <span class="field-error">{{ movFieldError('product_id') }}</span> }
+          </div>
+          <div class="field-group">
+            <label class="field-group__label">Usuario</label>
+            <input class="field-group__input" type="text" [value]="currentUserName()" disabled />
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="field-group">
+            <label class="field-group__label">Cantidad <span class="required">*</span></label>
+            <input class="field-group__input" [class.field-group__input--error]="movFieldError('quantity')"
+              type="number" min="0.0001" step="0.0001" placeholder="0" formControlName="quantity" />
+            @if (movFieldError('quantity')) { <span class="field-error">{{ movFieldError('quantity') }}</span> }
+          </div>
+          <div class="field-group">
+            <label class="field-group__label">Costo unitario</label>
+            <input class="field-group__input" [class.field-group__input--error]="movFieldError('unit_cost')"
+              type="number" min="0" step="0.01" placeholder="0.00" formControlName="unit_cost" />
+            @if (movFieldError('unit_cost')) { <span class="field-error">{{ movFieldError('unit_cost') }}</span> }
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="field-group">
+            <label class="field-group__label">Tipo de documento</label>
+            <select class="field-group__input" formControlName="reference_type">
+              <option value="">Sin documento</option>
+              @for (opt of refTypeOptions; track opt.value) {
+                <option [value]="opt.value">{{ opt.label }}</option>
+              }
+            </select>
+          </div>
+          <div class="field-group">
+            <label class="field-group__label">Número de documento</label>
+            <input class="field-group__input" type="number" min="1" placeholder="Ej: 1001"
+              formControlName="reference_id" />
+          </div>
+        </div>
+
+        <div class="field-group">
+          <label class="field-group__label">Notas</label>
+          <textarea class="field-group__input field-group__textarea"
+            formControlName="notes" placeholder="Observaciones del movimiento..." rows="2"></textarea>
+        </div>
+
+        @if (selectedMovProduct()) {
+          <div class="mov-hint">
+            <span>📊 Costo promedio actual del producto:</span>
+            <strong>{{ formatCurrency(selectedMovProduct()!.average_cost) }}</strong>
+          </div>
+        }
+
+        <div class="modal-box__actions">
+          <button type="button" class="btn btn--ghost" (click)="closeMovModal()">Cancelar</button>
+          <button type="submit" class="btn btn--primary" [disabled]="savingMov() || movForm.invalid">
+            @if (savingMov()) { <span class="btn-spinner"></span> } @else { Registrar }
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}
+
+<!-- ═══ Modal Reservar inventario ═══ -->
+@if (showReserveModal()) {
+  <div class="modal-backdrop" (click)="closeReserveModal()">
+    <div class="modal-box modal-box--sm-form" (click)="$event.stopPropagation()">
+      <div class="modal-box__header">
+        <h3 class="modal-box__title">📋 Reservar inventario</h3>
+        <button class="modal-box__close" (click)="closeReserveModal()">✕</button>
+      </div>
+      <p class="reserve-product">{{ getProductName(reserveTarget()?.product_id ?? 0) }}</p>
+      <form [formGroup]="reserveForm" (ngSubmit)="saveReserve()" class="modal-form">
+        <div class="field-group">
+          <label class="field-group__label">Cantidad disponible</label>
+          <input class="field-group__input" type="number" formControlName="quantity" />
+          <span class="field-hint">Disponible tras reserva: {{ reserveAvailable() | number:'1.0-2' }}</span>
+        </div>
+        <div class="field-group">
+          <label class="field-group__label">Cantidad a reservar <span class="required">*</span></label>
+          <input class="field-group__input" [class.field-group__input--error]="reserveFieldError('reserved_quantity')"
+            type="number" min="0" step="0.0001" placeholder="0" formControlName="reserved_quantity" />
+          @if (reserveFieldError('reserved_quantity')) { <span class="field-error">{{ reserveFieldError('reserved_quantity') }}</span> }
+        </div>
+        <div class="modal-box__actions">
+          <button type="button" class="btn btn--ghost" (click)="closeReserveModal()">Cancelar</button>
+          <button type="submit" class="btn btn--primary" [disabled]="reservingInv() || reserveForm.invalid">
+            @if (reservingInv()) { <span class="btn-spinner"></span> } @else { Guardar reserva }
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}
+
+<!-- ═══ Modal eliminar ═══ -->
+@if (toDeleteInv()) {
+  <div class="modal-backdrop" (click)="cancelDeleteInv()">
+    <div class="modal-box modal-box--sm" (click)="$event.stopPropagation()">
+      <p class="modal-box__icon">🗑️</p>
+      <h3 class="modal-box__title">¿Eliminar registro?</h3>
+      <p class="modal-box__message">¿Estás seguro de eliminar el registro de <strong>{{ getProductName(toDeleteInv()!.product_id) }}</strong>? Esta acción no se puede deshacer.</p>
+      <div class="modal-box__actions">
+        <button class="btn btn--ghost" (click)="cancelDeleteInv()">No, cancelar</button>
+        <button class="btn btn--danger" (click)="doDeleteInv()">Sí, eliminar</button>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- Toast -->
+@if (toast()) {
+  <div class="inv-toast" [class.inv-toast--error]="toast()!.type === 'error'">
+    <span class="inv-toast__icon">{{ toast()!.type === 'success' ? '✅' : '❌' }}</span>
+    <p class="inv-toast__msg">{{ toast()!.message }}</p>
+    <button class="inv-toast__close" (click)="closeToast()">✕</button>
+    <span class="inv-toast__bar"></span>
+  </div>
+}

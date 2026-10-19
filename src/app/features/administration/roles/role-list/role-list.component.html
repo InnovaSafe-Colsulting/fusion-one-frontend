@@ -1,0 +1,82 @@
+<div class="roles-page">
+
+  <div class="roles-page__header">
+    <div>
+      <h1 class="roles-page__title">Roles</h1>
+      <p class="roles-page__subtitle">Gestiona los roles del sistema</p>
+    </div>
+    <button class="btn btn--primary" (click)="goCreate()">
+      <span>＋</span> Crear rol
+    </button>
+  </div>
+
+  @if (loading()) {
+    <div class="roles-loading">
+      <span class="roles-loading__spinner"></span>
+      <p>Cargando roles...</p>
+    </div>
+  }
+
+  @if (!loading() && roles().length === 0) {
+    <div class="roles-empty">
+      <span class="roles-empty__icon">🔐</span>
+      <p>No hay roles registrados</p>
+      <button class="btn btn--primary" (click)="goCreate()">Crear primer rol</button>
+    </div>
+  }
+
+  @if (!loading() && roles().length > 0) {
+    <div class="table-wrapper">
+      <table class="roles-table">
+        <thead>
+          <tr>
+            <th>Rol</th>
+            <th>Descripción</th>
+            <th>Estado</th>
+            <th>Opciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (role of roles(); track role.id) {
+            <tr>
+              <td data-label="Rol">{{ role.name }}</td>
+              <td data-label="Descripción">{{ role.description }}</td>
+              <td data-label="Estado">
+                <button
+                  class="toggle"
+                  [class.toggle--on]="role.is_active"
+                  (click)="toggleStatus(role)"
+                  [attr.aria-label]="role.is_active ? 'Desactivar' : 'Activar'">
+                  <span class="toggle__thumb"></span>
+                </button>
+              </td>
+              <td data-label="Opciones">
+                <div class="actions">
+                  <button class="action-btn action-btn--edit" (click)="goEdit(role.id)" title="Editar">✏️</button>
+                  <button class="action-btn action-btn--delete" (click)="confirmDelete(role)" title="Eliminar">🗑️</button>
+                </div>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+
+  @if (roleToDelete()) {
+    <div class="modal-backdrop" (click)="cancelDelete()">
+      <div class="modal-box" (click)="$event.stopPropagation()">
+        <p class="modal-box__icon">🗑️</p>
+        <h3 class="modal-box__title">¿Eliminar rol?</h3>
+        <p class="modal-box__message">
+          ¿Estás seguro de que deseas eliminar el rol <strong>{{ roleToDelete()!.name }}</strong>? Esta acción no se puede deshacer.
+        </p>
+        <div class="modal-box__actions">
+          <button class="btn btn--ghost" (click)="cancelDelete()">No, cancelar</button>
+          <button class="btn btn--danger" (click)="doDelete()">Sí, eliminar</button>
+        </div>
+      </div>
+    </div>
+  }
+
+</div>

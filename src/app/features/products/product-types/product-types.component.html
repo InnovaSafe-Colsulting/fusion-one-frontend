@@ -1,0 +1,132 @@
+<div class="pt-page">
+
+  <div class="pt-page__header">
+    <div>
+      <h1 class="pt-page__title">Tipos de Productos</h1>
+      <p class="pt-page__subtitle">Gestiona los tipos de productos</p>
+    </div>
+    <button class="btn btn--primary" (click)="openCreate()"><span>＋</span> Crear tipo</button>
+  </div>
+
+  @if (loading()) {
+    <div class="loading"><span class="loading__spinner"></span><p>Cargando tipos de productos...</p></div>
+  }
+
+  @if (!loading() && items().length === 0) {
+    <div class="empty">
+      <span class="empty__icon">📦</span>
+      <p>No hay tipos de productos creados</p>
+    </div>
+  }
+
+  @if (!loading() && items().length > 0) {
+    <div class="table-wrapper">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Nombre</th>
+            <th>Descripción</th>
+            <th>Estado</th>
+            <th>Opciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (item of items(); track item.id) {
+            <tr>
+              <td data-label="Nombre"><strong>{{ item.name }}</strong></td>
+              <td data-label="Descripción"><span class="text-muted">{{ item.description || '—' }}</span></td>
+              <td data-label="Estado">
+                <button class="toggle" [class.toggle--on]="item.is_active"
+                  [disabled]="togglingId() === item.id"
+                  (click)="toggleStatus(item)"
+                  [attr.aria-label]="item.is_active ? 'Desactivar' : 'Activar'">
+                  <span class="toggle__thumb"></span>
+                </button>
+              </td>
+              <td data-label="Opciones">
+                <div class="actions">
+                  <button class="action-btn action-btn--edit"   (click)="openEdit(item)"      title="Editar">✏️</button>
+                  <button class="action-btn action-btn--delete" (click)="confirmDelete(item)" title="Eliminar">🗑️</button>
+                </div>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+
+</div>
+
+<!-- Modal crear / editar -->
+@if (showModal()) {
+  <div class="modal-backdrop" (click)="closeModal()">
+    <div class="modal-box" (click)="$event.stopPropagation()">
+
+      <div class="modal-box__header">
+        <h3 class="modal-box__title">{{ editingId() ? 'Editar tipo' : 'Crear tipo' }}</h3>
+        <button class="modal-box__close" (click)="closeModal()">✕</button>
+      </div>
+
+      <form [formGroup]="form" (ngSubmit)="save()" class="pt-form">
+
+        <div class="field-group">
+          <label class="field-group__label">Nombre <span class="required">*</span></label>
+          <input class="field-group__input" [class.field-group__input--error]="fieldError('name')"
+            type="text" placeholder="Ej: Producto Físico"
+            [value]="form.get('name')!.value"
+            (input)="onNameInput($any($event.target).value)" />
+          @if (fieldError('name')) { <span class="field-error">{{ fieldError('name') }}</span> }
+        </div>
+
+        <div class="field-group">
+          <label class="field-group__label">Slug</label>
+          <input class="field-group__input" type="text" formControlName="slug" readonly />
+        </div>
+
+        <div class="field-group">
+          <label class="field-group__label">Descripción</label>
+          <textarea class="field-group__input field-group__textarea"
+            formControlName="description" placeholder="Descripción opcional" rows="3"></textarea>
+          @if (fieldError('description')) { <span class="field-error">{{ fieldError('description') }}</span> }
+        </div>
+
+        <div class="field-group">
+          <label class="field-group__label">Estado</label>
+          <div class="toggle-row">
+            <button type="button" class="toggle" [class.toggle--on]="form.get('is_active')!.value"
+              (click)="form.get('is_active')!.setValue(!form.get('is_active')!.value)">
+              <span class="toggle__thumb"></span>
+            </button>
+            <span class="toggle-label">{{ form.get('is_active')!.value ? 'Activo' : 'Inactivo' }}</span>
+          </div>
+        </div>
+
+        <div class="modal-box__actions">
+          <button type="button" class="btn btn--ghost" (click)="closeModal()">Cancelar</button>
+          <button type="submit" class="btn btn--primary" [disabled]="saving() || form.invalid">
+            @if (saving()) { <span class="btn-spinner"></span> } @else { Guardar }
+          </button>
+        </div>
+
+      </form>
+    </div>
+  </div>
+}
+
+<!-- Modal eliminar -->
+@if (toDelete()) {
+  <div class="modal-backdrop" (click)="cancelDelete()">
+    <div class="modal-box modal-box--sm" (click)="$event.stopPropagation()">
+      <p class="modal-box__icon">🗑️</p>
+      <h3 class="modal-box__title">¿Eliminar tipo?</h3>
+      <p class="modal-box__message">
+        ¿Estás seguro de que deseas eliminar <strong>{{ toDelete()!.name }}</strong>? Esta acción no se puede deshacer.
+      </p>
+      <div class="modal-box__actions">
+        <button class="btn btn--ghost" (click)="cancelDelete()">No, cancelar</button>
+        <button class="btn btn--danger" (click)="doDelete()">Sí, eliminar</button>
+      </div>
+    </div>
+  </div>
+}
