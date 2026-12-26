@@ -7,6 +7,8 @@ import { IngredientService } from '../../../core/services/ingredient.service';
 import { RecipeService } from '../../../core/services/recipe.service';
 import { ProductService } from '../../../core/services/product.service';
 import { CategoryService } from '../../../core/services/category.service';
+import { InventoryService } from '../../../core/services/inventory.service';
+import { InventoryStock } from '../../../core/models/inventory.model';
 import { Ingredient } from '../../../core/models/ingredient.model';
 import { Recipe } from '../../../core/models/recipe.model';
 import { CategoryActive } from '../../../core/models/category.model';
@@ -26,11 +28,12 @@ export class IngredientsComponent implements OnInit, OnDestroy {
   private recipeService     = inject(RecipeService);
   private productService    = inject(ProductService);
   private categoryService   = inject(CategoryService);
+  private inventoryService  = inject(InventoryService);
 
-  activeTab      = signal<Tab>('ingredients');
+  activeTab      = signal<Tab>('recipes');
   productCount   = signal(0);
   categories     = signal<CategoryActive[]>([]);
-  activeIngredients = signal<Ingredient[]>([]);
+  inventoryProducts = signal<InventoryStock[]>([]);
 
   // ── Ingredientes ──
   ingredients    = signal<Ingredient[]>([]);
@@ -98,6 +101,20 @@ export class IngredientsComponent implements OnInit, OnDestroy {
 
   get recIngredients(): FormArray { return this.recForm.get('ingredients') as FormArray; }
 
+  // ── Import ingredientes ──
+  ingSelectedFile   = signal<File | null>(null);
+  ingFileError      = signal<string | null>(null);
+  ingImporting      = signal(false);
+  ingImportResult   = signal<any | null>(null);
+  ingDownloading    = signal(false);
+
+  // ── Import recetas ──
+  recSelectedFile   = signal<File | null>(null);
+  recFileError      = signal<string | null>(null);
+  recImporting      = signal(false);
+  recImportResult   = signal<any | null>(null);
+  recDownloading    = signal(false);
+
   toast = signal<{ message: string; type: 'success' | 'error' } | null>(null);
   private toastTimer: any;
 
@@ -114,7 +131,7 @@ export class IngredientsComponent implements OnInit, OnDestroy {
       this.categories.set(categories);
     });
 
-    this.ingredientService.getActive().subscribe(list => this.activeIngredients.set(list));
+    this.inventoryService.getStock().subscribe(list => this.inventoryProducts.set(list));
 
     this.sub.add(this.ingSearch$.pipe(debounceTime(400), distinctUntilChanged()).subscribe(() => this.searchIngredients(1)));
     this.sub.add(this.recSearch$.pipe(debounceTime(400), distinctUntilChanged()).subscribe(() => this.searchRecipes(1)));
@@ -179,7 +196,6 @@ export class IngredientsComponent implements OnInit, OnDestroy {
     req$.subscribe({
       next: saved => {
         this.ingredients.update(list => id ? list.map(x => x.id === id ? { ...x, ...saved } : x) : [...list, saved]);
-        this.ingredientService.getActive().subscribe(list => this.activeIngredients.set(list));
         this.showIngModal.set(false);
         this.savingIng.set(false);
         this.showToast(id ? 'Ingrediente actualizado' : 'Ingrediente creado', 'success');
@@ -260,7 +276,7 @@ export class IngredientsComponent implements OnInit, OnDestroy {
       this.recForm.patchValue({ name: full.name, description: full.description ?? '', is_active: full.is_active });
       this.recIngredients.clear();
       if (full.ingredients?.length) {
-        full.ingredients.forEach(i => this.recIngredients.push(this.newRecIngRow(i.ingredient_id, i.quantity, i.unit, i.total)));
+        full.ingredients.forEach(i => this.recIngredients.push(this.newRecIngRow(i.product_id, i.quantity, i.unit, i.total)));
       } else {
         this.addRecIngredient();
       }
@@ -271,17 +287,35 @@ export class IngredientsComponent implements OnInit, OnDestroy {
 
   closeRecModal(): void { this.showRecModal.set(false); }
 
-  newRecIngRow(ingredient_id = null as number | null, quantity = 0, unit = '', total = 0): FormGroup {
+  newRecIngRow(product_id = null as number | null, quantity = 0, unit = '', total = 0): FormGroup {
     return this.fb.group({
-      ingredient_id: [ingredient_id ? +ingredient_id : null, Validators.required],
-      quantity:      [quantity, Validators.required],
-      unit:          [unit, Validators.required],
-      total:         [total],
+      product_id: [product_id ? +product_id : null, Validators.required],
+      quantity:   [quantity, Validators.required],
+      unit:       [unit, Validators.required],
+      total:      [total],
     });
   }
 
   addRecIngredient(): void { this.recIngredients.push(this.newRecIngRow()); }
   removeRecIngredient(i: number): void { if (this.recIngredients.length > 1) this.recIngredients.removeAt(i); }
+
+  onRecIngredientChange(index: number, productId: any): void {
+    const inv = this.inventoryProducts().find(i => i.product_id === +productId);
+    if (!inv) return;
+    const row = this.recIngredients.at(index);
+    const qty = +row.get('quantity')?.value || 0;
+    const cost = +inv.average_cost || 0;
+    row.patchValue({ unit: (inv as any).unit ?? '', total: +(qty * cost).toFixed(2) });
+  }
+
+  onRecQuantityChange(index: number, qty: any): void {
+    const row = this.recIngredients.at(index);
+    const productId = row.get('product_id')?.value;
+    const inv = this.inventoryProducts().find(i => i.product_id === +productId);
+    if (!inv) return;
+    const cost = +inv.average_cost || 0;
+    row.patchValue({ total: +(+qty * cost).toFixed(2) });
+  }
 
   saveRec(): void {
     if (this.recForm.invalid) return;
@@ -290,7 +324,12 @@ export class IngredientsComponent implements OnInit, OnDestroy {
     const raw  = this.recForm.getRawValue();
     const body = {
       ...raw,
-      ingredients: raw.ingredients.map((i: any) => ({ ...i, ingredient_id: +i.ingredient_id })),
+      ingredients: raw.ingredients.map((i: any) => ({
+        product_id: +i.product_id,
+        quantity: i.quantity,
+        unit: i.unit,
+        total: i.total,
+      })),
     };
     const id   = this.editingRecId();
     const req$ = id ? this.recipeService.update(id, body) : this.recipeService.create(body);
@@ -303,9 +342,17 @@ export class IngredientsComponent implements OnInit, OnDestroy {
         this.searchRecipes(this.recCurrentPage());
       },
       error: err => {
-        console.error('[saveRec] status:', err?.status, 'body:', err?.error);
-        if (err?.status === 422 && err?.error?.errors) this.recServerErrors.set(err.error.errors);
-        else this.showToast(`Error ${err?.status}: ${err?.error?.message ?? 'Error al guardar la receta'}`, 'error');
+        if (err?.status === 422 && err?.error?.errors) {
+          const raw: Record<string, string[]> = err.error.errors;
+          const normalized: Record<string, string[]> = {};
+          for (const key of Object.keys(raw)) {
+            const mapped = key.replace(/\.ingredient_id$/, '.product_id').replace(/\.inventory_detail_id$/, '.product_id');
+            normalized[mapped] = raw[key];
+          }
+          this.recServerErrors.set(normalized);
+        } else {
+          this.showToast(`Error ${err?.status}: ${err?.error?.message ?? 'Error al guardar la receta'}`, 'error');
+        }
         this.savingRec.set(false);
       },
     });
@@ -314,6 +361,10 @@ export class IngredientsComponent implements OnInit, OnDestroy {
   recFieldError(field: string): string | null {
     const e = this.recServerErrors()[field];
     return e?.length ? e[0] : null;
+  }
+
+  recIngFieldError(index: number, field: string): string | null {
+    return this.recFieldError(`ingredients.${index}.${field}`);
   }
 
   toggleRecStatus(recipe: Recipe): void {
@@ -350,4 +401,115 @@ export class IngredientsComponent implements OnInit, OnDestroy {
   }
 
   closeToast(): void { clearTimeout(this.toastTimer); this.toast.set(null); }
+
+  // ── Import helpers ──
+  private validateFile(file: File): string | null {
+    const allowed = ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'application/vnd.ms-excel', 'text/csv'];
+    const validExt = file.name.endsWith('.xlsx') || file.name.endsWith('.xls') || file.name.endsWith('.csv');
+    if (!allowed.includes(file.type) && !validExt) return 'Solo se permiten archivos .xlsx, .xls o .csv';
+    if (file.size > 5 * 1024 * 1024) return 'El archivo no debe superar 5MB';
+    return null;
+  }
+
+  // ── Ingredientes import ──
+  onIngFileSelected(event: Event): void {
+    const file = (event.target as HTMLInputElement).files?.[0];
+    if (!file) return;
+    const err = this.validateFile(file);
+    this.ingFileError.set(err);
+    this.ingSelectedFile.set(err ? null : file);
+    this.ingImportResult.set(null);
+  }
+
+  clearIngFile(): void {
+    this.ingSelectedFile.set(null);
+    this.ingFileError.set(null);
+    this.ingImportResult.set(null);
+    const el = document.getElementById('ing-file-input') as HTMLInputElement;
+    if (el) el.value = '';
+  }
+
+  submitIngImport(): void {
+    const file = this.ingSelectedFile();
+    if (!file) return;
+    this.ingImporting.set(true);
+    this.ingredientService.bulkImport(file).subscribe({
+      next: result => {
+        this.ingImportResult.set(result);
+        this.ingImporting.set(false);
+        this.clearIngFile();
+        this.searchIngredients(1);
+        this.showToast(result.message ?? 'Importación completada', 'success');
+      },
+      error: err => {
+        this.ingImporting.set(false);
+        this.showToast(err?.error?.message ?? 'Error al importar', 'error');
+      },
+    });
+  }
+
+  downloadIngTemplate(): void {
+    this.ingDownloading.set(true);
+    this.ingredientService.downloadTemplate().subscribe({
+      next: blob => {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = 'plantilla_ingredientes.xlsx'; a.click();
+        URL.revokeObjectURL(url);
+        this.ingDownloading.set(false);
+      },
+      error: () => { this.ingDownloading.set(false); this.showToast('Error al descargar plantilla', 'error'); },
+    });
+  }
+
+  // ── Recetas import ──
+  onRecFileSelected(event: Event): void {
+    const file = (event.target as HTMLInputElement).files?.[0];
+    if (!file) return;
+    const err = this.validateFile(file);
+    this.recFileError.set(err);
+    this.recSelectedFile.set(err ? null : file);
+    this.recImportResult.set(null);
+  }
+
+  clearRecFile(): void {
+    this.recSelectedFile.set(null);
+    this.recFileError.set(null);
+    this.recImportResult.set(null);
+    const el = document.getElementById('rec-file-input') as HTMLInputElement;
+    if (el) el.value = '';
+  }
+
+  submitRecImport(): void {
+    const file = this.recSelectedFile();
+    if (!file) return;
+    this.recImporting.set(true);
+    this.recipeService.bulkImport(file).subscribe({
+      next: result => {
+        this.recImportResult.set(result);
+        this.recImporting.set(false);
+        this.clearRecFile();
+        this.searchRecipes(1);
+        this.showToast(result.message ?? 'Importación completada', 'success');
+      },
+      error: err => {
+        this.recImporting.set(false);
+        this.showToast(err?.error?.message ?? 'Error al importar', 'error');
+      },
+    });
+  }
+
+  downloadRecTemplate(): void {
+    this.recDownloading.set(true);
+    this.recipeService.downloadTemplate().subscribe({
+      next: blob => {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = 'plantilla_recetas.xlsx'; a.click();
+        URL.revokeObjectURL(url);
+        this.recDownloading.set(false);
+      },
+      error: () => { this.recDownloading.set(false); this.showToast('Error al descargar plantilla', 'error'); },
+    });
+  }
 }

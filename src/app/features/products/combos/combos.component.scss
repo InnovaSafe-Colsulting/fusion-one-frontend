@@ -271,6 +271,177 @@
   &:disabled { opacity: 0.35; cursor: not-allowed; }
 }
 
+// Import section
+.import-section {
+  @include card;
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-sm;
+
+  &__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: $spacing-sm;
+  }
+
+  &__title {
+    font-size: $font-size-sm;
+    font-weight: 600;
+    color: $color-text-primary;
+  }
+
+  &__body {
+    display: flex;
+    align-items: center;
+    gap: $spacing-sm;
+    flex-wrap: wrap;
+  }
+}
+
+.btn-link {
+  background: transparent;
+  border: none;
+  color: $color-primary;
+  font-size: $font-size-sm;
+  font-weight: 500;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  transition: opacity $transition-fast;
+
+  &:hover:not(:disabled) { opacity: 0.75; }
+  &:disabled { opacity: 0.5; cursor: not-allowed; }
+}
+
+.file-input-hidden { display: none; }
+
+.file-input-label {
+  display: flex;
+  align-items: center;
+  gap: $spacing-sm;
+  flex: 1;
+  min-width: 220px;
+  background: $color-bg-overlay;
+  border: 1px dashed $color-border;
+  border-radius: $radius-md;
+  padding: $spacing-sm $spacing-md;
+  cursor: pointer;
+  transition: border-color $transition-fast, background $transition-fast;
+
+  &:hover { border-color: $color-primary; background: rgba($color-primary, 0.03); }
+
+  &--has-file { border-style: solid; border-color: $color-primary; background: rgba($color-primary, 0.04); }
+
+  &__icon { font-size: 1rem; flex-shrink: 0; }
+
+  &__text {
+    flex: 1;
+    font-size: $font-size-sm;
+    color: $color-text-muted;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  &--has-file &__text { color: $color-text-primary; font-weight: 500; }
+
+  &__clear {
+    background: transparent;
+    border: none;
+    color: $color-text-muted;
+    cursor: pointer;
+    font-size: 12px;
+    padding: 2px 4px;
+    border-radius: $radius-sm;
+    flex-shrink: 0;
+    line-height: 1;
+    &:hover { color: $color-error; }
+  }
+}
+
+.import-result {
+  border: 1px solid rgba($color-primary, 0.2);
+  border-radius: $radius-md;
+  padding: $spacing-sm $spacing-md;
+  background: rgba($color-primary, 0.04);
+
+  &--has-errors { border-color: rgba($color-error, 0.3); background: rgba($color-error, 0.03); }
+
+  &__summary {
+    display: flex;
+    gap: $spacing-md;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+
+  &__stat {
+    font-size: $font-size-sm;
+    color: $color-text-muted;
+    &--success { color: #16a34a; font-weight: 600; }
+    &--error   { color: $color-error; font-weight: 600; }
+  }
+
+  &__rows {
+    list-style: none;
+    padding: 0;
+    margin: $spacing-sm 0 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  &__row {
+    font-size: 12px;
+    &--error { color: $color-error; }
+  }
+
+  &__retry {
+    display: flex;
+    align-items: center;
+    gap: $spacing-sm;
+    flex-wrap: wrap;
+    margin-top: $spacing-sm;
+    padding-top: $spacing-sm;
+    border-top: 1px solid rgba($color-border, 0.5);
+  }
+}
+
+.import-errors-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: $spacing-sm;
+  font-size: $font-size-sm;
+
+  th {
+    text-align: left;
+    padding: 6px $spacing-sm;
+    background: rgba($color-error, 0.08);
+    color: $color-error;
+    font-weight: 600;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+  }
+
+  td {
+    padding: 6px $spacing-sm;
+    border-bottom: 1px solid rgba($color-border, 0.4);
+    color: $color-text-primary;
+    vertical-align: top;
+
+    &:first-child { width: 50px; color: $color-text-muted; font-weight: 600; }
+    &:last-child  { color: $color-error; }
+  }
+
+  tbody tr:last-child td { border-bottom: none; }
+}
+
 // Items section inside modal
 .items-section {
   display: flex;

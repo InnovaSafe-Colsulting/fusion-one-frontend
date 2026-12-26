@@ -13,6 +13,10 @@ export class FiscalDataService {
     );
   }
 
+  createFiscalData(body: Partial<FiscalData>): Observable<FiscalData> {
+    return this.api.post<FiscalData>('administration/fiscal-data', body);
+  }
+
   updateFiscalData(body: Partial<FiscalData>): Observable<FiscalData> {
     return this.api.put<FiscalData>('administration/fiscal-data', body);
   }

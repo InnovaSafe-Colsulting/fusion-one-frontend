@@ -7,6 +7,10 @@ import { PaymentMethod, PaymentMethodConfig, PaymentMethodType } from '../models
 export class PaymentMethodService {
   private api = inject(ApiService);
 
+  getFieldValue(id: number, field: string): Observable<{ field: string; value: string }> {
+    return this.api.get<{ field: string; value: string }>(`payment-methods/${id}/field-value`, { field });
+  }
+
   getAll(): Observable<PaymentMethod[]> {
     return this.api.get<{ data: PaymentMethod[] }>('payment-methods').pipe(map(res => res.data ?? res as any));
   }

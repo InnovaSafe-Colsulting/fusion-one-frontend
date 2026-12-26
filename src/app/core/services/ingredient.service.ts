@@ -40,4 +40,14 @@ export class IngredientService {
   delete(id: number): Observable<void> {
     return this.api.delete<void>(`ingredients/${id}`);
   }
+
+  downloadTemplate(): Observable<Blob> {
+    return this.api.getBlob('ingredients/template');
+  }
+
+  bulkImport(file: File): Observable<any> {
+    const form = new FormData();
+    form.append('file', file);
+    return this.api.postForm<any>('ingredients/import', form);
+  }
 }

@@ -1,0 +1,107 @@
+@use 'variables' as *;
+@use 'mixins' as *;
+@import '../employees-tab/employees-tab.component';
+
+.perf-layout {
+  display: grid;
+  grid-template-columns: 220px 1fr;
+  gap: $spacing-lg;
+  align-items: start;
+
+  @include respond-to('md') { grid-template-columns: 1fr; }
+}
+
+.perf-list {
+  @include card;
+  padding: $spacing-sm;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+
+  @include respond-to('md') {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+
+  &__item {
+    display: flex;
+    align-items: center;
+    gap: $spacing-sm;
+    padding: $spacing-sm $spacing-md;
+    border-radius: $radius-md;
+    border: none;
+    background: transparent;
+    cursor: pointer;
+    text-align: left;
+    transition: background $transition-fast;
+    color: $color-text-secondary;
+    font-size: $font-size-sm;
+    width: 100%;
+
+    &:hover { background: rgba($color-primary, 0.08); }
+    &--active { background: rgba($color-primary, 0.15); color: $color-primary; font-weight: 600; }
+
+    @include respond-to('md') { width: auto; }
+  }
+
+  &__avatar {
+    width: 32px; height: 32px;
+    background: rgba($color-primary, 0.2);
+    color: $color-primary;
+    border-radius: $radius-full;
+    @include flex-center;
+    font-weight: 700;
+    font-size: $font-size-base;
+    flex-shrink: 0;
+  }
+
+  &__name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+}
+
+.perf-detail {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-lg;
+}
+
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: $spacing-md;
+
+  @include respond-to('md') { grid-template-columns: repeat(2, 1fr); }
+  @include respond-to('sm') { grid-template-columns: 1fr; }
+}
+
+.kpi-card {
+  @include card;
+  display: flex;
+  align-items: center;
+  gap: $spacing-md;
+
+  &__icon  { font-size: 2rem; flex-shrink: 0; }
+  &__value { font-size: $font-size-xl; font-weight: 700; color: $color-text-primary; }
+  &__label { font-size: $font-size-sm; color: $color-text-muted; margin-top: 2px; }
+}
+
+.charts-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: $spacing-md;
+
+  @include respond-to('md') { grid-template-columns: 1fr; }
+}
+
+.chart-card {
+  @include card;
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-sm;
+
+  &__title { font-size: $font-size-sm; font-weight: 600; color: $color-text-secondary; }
+}
+
+.chart-canvas {
+  width: 100%;
+  height: 200px;
+}

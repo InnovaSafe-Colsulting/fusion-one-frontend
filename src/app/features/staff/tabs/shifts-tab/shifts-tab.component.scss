@@ -1,0 +1,17 @@
+@use 'variables' as *;
+@use 'mixins' as *;
+@import '../employees-tab/employees-tab.component';
+
+.badge-btn--scheduled { background: rgba(96,165,250,0.15); color: #3b82f6; border: none; padding: 3px 10px; border-radius: $radius-full; font-size: 11px; font-weight: 600; }
+.badge-btn--active    { background: rgba(16,185,129,0.15);  color: #059669; border: none; padding: 3px 10px; border-radius: $radius-full; font-size: 11px; font-weight: 600; }
+.badge-btn--completed { background: rgba(156,163,175,0.2);  color: #6b7280; border: none; padding: 3px 10px; border-radius: $radius-full; font-size: 11px; font-weight: 600; }
+.badge-btn--cancelled { background: rgba(239,68,68,0.12);   color: #dc2626; border: none; padding: 3px 10px; border-radius: $radius-full; font-size: 11px; font-weight: 600; }
+
+.field-error--block {
+  display: block;
+  padding: $spacing-sm $spacing-md;
+  background: rgba($color-error, 0.08);
+  border: 1px solid rgba($color-error, 0.3);
+  border-radius: $radius-md;
+  font-size: $font-size-sm;
+}

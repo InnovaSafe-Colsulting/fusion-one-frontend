@@ -1,9 +1,9 @@
 export interface RecipeIngredientItem {
-  ingredient_id: number;
+  product_id: number;
   quantity: number;
   unit: string;
   total: number;
-  ingredient?: { id: number; name: string; unit: string };
+  product?: { id: number; name: string };
 }
 
 export interface Recipe {

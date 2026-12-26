@@ -1,0 +1,173 @@
+<div class="discounts-page">
+
+  <!-- Header -->
+  <div class="discounts-page__header">
+    <div>
+      <h1 class="discounts-page__title">Descuentos</h1>
+      <p class="discounts-page__subtitle">Gestión de descuentos y promociones</p>
+    </div>
+    <button class="btn btn--primary" (click)="openCreate()">＋ Nuevo descuento</button>
+  </div>
+
+  @if (loading()) {
+    <div class="loading"><span class="loading__spinner"></span><p>Cargando descuentos...</p></div>
+  } @else if (discounts().length === 0) {
+    <div class="empty"><span class="empty__icon">🏷️</span><p>No hay descuentos registrados</p></div>
+  } @else {
+    <div class="table-wrapper">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Descuento</th>
+            <th>Porcentaje</th>
+            <th>Cant. máxima</th>
+            <th>Cant. mínima</th>
+            <th>Válido desde</th>
+            <th>Válido hasta</th>
+            <th>Estado</th>
+            <th>Opciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (d of discounts(); track d.id) {
+            <tr>
+              <td data-label="Descuento">
+                <span class="discount-name">{{ d.name }}</span>
+                @if (d.description) { <span class="row-desc">{{ d.description }}</span> }
+              </td>
+              <td data-label="Porcentaje">
+                <span class="pct-badge">{{ d.percentage }}%</span>
+              </td>
+              <td data-label="Cant. máxima">{{ formatCurrency(d.max_amount) }}</td>
+              <td data-label="Cant. mínima">{{ formatCurrency(d.min_order_total) }}</td>
+              <td data-label="Válido desde">{{ formatDate(d.valid_from) }}</td>
+              <td data-label="Válido hasta">{{ formatDate(d.valid_until) }}</td>
+              <td data-label="Estado">
+                <button class="toggle" [class.toggle--on]="d.status"
+                  [disabled]="togglingId() === d.id"
+                  (click)="toggleStatus(d)"
+                  [title]="d.status ? 'Activo' : 'Inactivo'">
+                  <span class="toggle__thumb"></span>
+                </button>
+              </td>
+              <td data-label="Opciones">
+                <div class="actions">
+                  <button class="action-btn action-btn--edit" (click)="openEdit(d)" title="Editar">✏️</button>
+                  <button class="action-btn action-btn--delete" (click)="confirmDelete(d)" title="Eliminar">🗑️</button>
+                </div>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+
+</div>
+
+<!-- ═══ Modal Crear / Editar ═══ -->
+@if (showModal()) {
+  <div class="modal-backdrop" (click)="closeModal()">
+    <div class="modal-box" (click)="$event.stopPropagation()">
+      <div class="modal-box__header">
+        <h3 class="modal-box__title">{{ editingId() ? 'Editar descuento' : 'Nuevo descuento' }}</h3>
+        <button class="modal-box__close" (click)="closeModal()">✕</button>
+      </div>
+
+      <form [formGroup]="form" (ngSubmit)="save()" class="modal-form">
+
+        <div class="form-row">
+          <div class="field-group">
+            <label class="field-group__label">Nombre <span class="required">*</span></label>
+            <input class="field-group__input" [class.field-group__input--error]="fieldError('name')"
+              type="text" formControlName="name"
+              (input)="onNameInput($any($event.target).value)" placeholder="Ej: Descuento estudiantes" />
+            @if (fieldError('name')) { <span class="field-error">{{ fieldError('name') }}</span> }
+          </div>
+          <div class="field-group">
+            <label class="field-group__label">Porcentaje (%) <span class="required">*</span></label>
+            <input class="field-group__input" [class.field-group__input--error]="fieldError('percentage')"
+              type="number" min="0" max="100" step="0.01" formControlName="percentage" />
+            @if (fieldError('percentage')) { <span class="field-error">{{ fieldError('percentage') }}</span> }
+          </div>
+        </div>
+
+        <div class="field-group">
+          <label class="field-group__label">Descripción</label>
+          <input class="field-group__input" type="text" formControlName="description" placeholder="Descripción opcional..." />
+        </div>
+
+        <div class="field-group">
+          <label class="field-group__label">Slug <span class="required">*</span></label>
+          <input class="field-group__input" [class.field-group__input--error]="fieldError('slug')"
+            type="text" formControlName="slug" placeholder="descuento-estudiantes" />
+          @if (fieldError('slug')) { <span class="field-error">{{ fieldError('slug') }}</span> }
+          <span class="field-hint">Se genera automáticamente desde el nombre</span>
+        </div>
+
+        <div class="form-row">
+          <div class="field-group">
+            <label class="field-group__label">Cantidad máxima</label>
+            <input class="field-group__input" type="number" min="0" formControlName="max_amount" placeholder="Sin límite" />
+          </div>
+          <div class="field-group">
+            <label class="field-group__label">Cantidad mínima</label>
+            <input class="field-group__input" type="number" min="0" formControlName="min_order_total" placeholder="Sin mínimo" />
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="field-group">
+            <label class="field-group__label">Válido desde</label>
+            <input class="field-group__input" type="date" formControlName="valid_from" />
+          </div>
+          <div class="field-group">
+            <label class="field-group__label">Válido hasta</label>
+            <input class="field-group__input" type="date" formControlName="valid_until" />
+          </div>
+        </div>
+
+        <div class="toggle-row">
+          <button type="button" class="toggle" [class.toggle--on]="form.get('status')?.value"
+            (click)="form.patchValue({ status: !form.get('status')?.value })">
+            <span class="toggle__thumb"></span>
+          </button>
+          <span class="toggle-label">{{ form.get('status')?.value ? 'Activo' : 'Inactivo' }}</span>
+        </div>
+
+        <div class="modal-box__actions">
+          <button type="button" class="btn btn--ghost" (click)="closeModal()">Cancelar</button>
+          <button type="submit" class="btn btn--primary" [disabled]="saving()">
+            @if (saving()) { <span class="btn-spinner"></span> } @else { Guardar }
+          </button>
+        </div>
+
+      </form>
+    </div>
+  </div>
+}
+
+<!-- ═══ Modal Eliminar ═══ -->
+@if (toDelete()) {
+  <div class="modal-backdrop" (click)="cancelDelete()">
+    <div class="modal-box modal-box--sm" (click)="$event.stopPropagation()">
+      <p class="modal-box__icon">🗑️</p>
+      <h3 class="modal-box__title">¿Eliminar descuento?</h3>
+      <p class="modal-box__message">¿Estás seguro de eliminar <strong>{{ toDelete()!.name }}</strong>? Esta acción no se puede deshacer.</p>
+      <div class="modal-box__actions modal-box__actions--center">
+        <button class="btn btn--ghost" (click)="cancelDelete()">No, cancelar</button>
+        <button class="btn btn--danger" (click)="doDelete()">Sí, eliminar</button>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- Toast -->
+@if (toast()) {
+  <div class="discounts-toast" [class.discounts-toast--error]="toast()!.type === 'error'">
+    <span class="discounts-toast__icon">{{ toast()!.type === 'success' ? '✅' : '❌' }}</span>
+    <p class="discounts-toast__msg">{{ toast()!.message }}</p>
+    <button class="discounts-toast__close" (click)="closeToast()">✕</button>
+    <span class="discounts-toast__bar"></span>
+  </div>
+}

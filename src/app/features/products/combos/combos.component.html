@@ -17,6 +17,86 @@
     </button>
   </div>
 
+  <!-- Import -->
+  <div class="import-section">
+    <div class="import-section__header">
+      <span class="import-section__title">📂 Carga masiva</span>
+      <button class="btn-link" (click)="downloadTemplate()" [disabled]="downloading()">
+        @if (downloading()) { <span class="btn-spinner btn-spinner--sm"></span> } @else { 📥 }
+        Descargar plantilla Excel
+      </button>
+    </div>
+    <div class="import-section__body">
+      <label class="file-input-label" [class.file-input-label--has-file]="selectedFile()">
+        <input id="combo-file-input" type="file" accept=".xlsx,.xls,.csv" class="file-input-hidden"
+          (change)="onFileSelected($event)" />
+        <span class="file-input-label__icon">📄</span>
+        <span class="file-input-label__text">
+          {{ selectedFile() ? selectedFile()!.name : 'Seleccionar archivo (.xlsx, .xls, .csv — máx 5MB)' }}
+        </span>
+        @if (selectedFile()) {
+          <button type="button" class="file-input-label__clear" (click)="$event.preventDefault(); clearFile()">✕</button>
+        }
+      </label>
+      @if (fileError()) {
+        <span class="field-error">{{ fileError() }}</span>
+      }
+      @if (selectedFile() && !fileError()) {
+        <button class="btn btn--primary btn--sm" [disabled]="importing()" (click)="submitImport()">
+          @if (importing()) { <span class="btn-spinner"></span> Importando... } @else { ⬆️ Importar }
+        </button>
+      }
+    </div>
+    @if (importResult()) {
+      <div class="import-result" [class.import-result--has-errors]="importResult().errors_count > 0">
+        <div class="import-result__summary">
+          <span class="import-result__stat import-result__stat--success">✅ {{ importResult().created }} creados</span>
+          @if (importResult().errors_count > 0) {
+            <span class="import-result__stat import-result__stat--error">❌ {{ importResult().errors_count }} con errores</span>
+          }
+        </div>
+        @if (importResult().errors?.length) {
+          <table class="import-errors-table">
+            <thead>
+              <tr>
+                <th>Fila</th>
+                <th>Nombre</th>
+                <th>Error</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (row of importResult().errors; track row.fila) {
+                <tr>
+                  <td>{{ row.fila }}</td>
+                  <td>{{ row.nombre }}</td>
+                  <td>{{ row.error }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+          <div class="import-result__retry">
+            <label class="file-input-label" [class.file-input-label--has-file]="selectedFile()">
+              <input id="combo-file-input" type="file" accept=".xlsx,.xls,.csv" class="file-input-hidden"
+                (change)="onFileSelected($event)" />
+              <span class="file-input-label__icon">📄</span>
+              <span class="file-input-label__text">
+                {{ selectedFile() ? selectedFile()!.name : 'Cargar Excel corregido...' }}
+              </span>
+              @if (selectedFile()) {
+                <button type="button" class="file-input-label__clear" (click)="$event.preventDefault(); clearFile()">✕</button>
+              }
+            </label>
+            @if (selectedFile()) {
+              <button class="btn btn--primary btn--sm" [disabled]="importing()" (click)="submitImport()">
+                @if (importing()) { <span class="btn-spinner"></span> Importando... } @else { ⬆️ Reimportar }
+              </button>
+            }
+          </div>
+        }
+      </div>
+    }
+  </div>
+
   <!-- Loading -->
   @if (loading()) {
     <div class="loading">
@@ -63,7 +143,7 @@
                     @for (item of combo.items; track item.id) {
                       <li>
                         <span class="items-list__dot"></span>
-                        <span class="items-list__name">{{ item.product?.name ?? 'Producto #' + item.product_id }}</span>
+                        <span class="items-list__name">{{ item.product ? item.product.name : ('Producto #' + item.product_id) }}</span>
                         <span class="items-list__qty">× {{ item.quantity }}</span>
                       </li>
                     }

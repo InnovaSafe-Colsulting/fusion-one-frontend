@@ -33,11 +33,13 @@ export class PaymentMethodsComponent implements OnInit {
   toDelete     = signal<PaymentMethod | null>(null);
 
   form = this.fb.group({
-    name:      ['', Validators.required],
-    code:      ['', Validators.required],
-    type:      ['', Validators.required],
-    is_active: [true],
+    name:        ['', Validators.required],
+    value:       [''],
+    description: [''],
+    is_active:   [true],
   });
+
+  configRows = signal<{ key: string; value: string }[]>([]);
 
   // Tab 2 — Configuración
   configMethod    = signal<PaymentMethod | null>(null);
@@ -50,7 +52,7 @@ export class PaymentMethodsComponent implements OnInit {
   configsMap      = signal<Record<number, PaymentMethodConfig[]>>({});
 
   configForms   = signal<Record<number, { key: string; value: string; is_active: boolean }>>({});
-  newConfigRows  = signal<{ key: string; value: string }[]>([{ key: '', value: '' }]);
+  newConfigRows  = signal<{ key: string; value: string; loading?: boolean }[]>([]);
 
   readonly CREDIT_PLATFORMS: { name: string; url: string }[] = [
     { name: 'PayU',           url: 'https://checkout.payulatam.com/ppp-web-gateway-payu/' },
@@ -89,15 +91,22 @@ export class PaymentMethodsComponent implements OnInit {
   }
 
   private loadAllConfigs(methods: PaymentMethod[]): void {
-    if (!methods.length) return;
-    const reqs = methods.reduce((acc, m) => {
-      acc[m.id] = this.service.getConfigs(m.id);
-      return acc;
-    }, {} as Record<number, any>);
-    forkJoin(reqs).subscribe(results => {
-      this.configsMap.set(results as Record<number, PaymentMethodConfig[]>);
+    const map: Record<number, PaymentMethodConfig[]> = {};
+    methods.forEach(m => {
+      const rows: PaymentMethodConfig[] = [];
+      if (m.value)       rows.push({ id: 0, key: 'value',       value: m.value,       is_active: true });
+      if (m.description) rows.push({ id: 1, key: 'description', value: m.description, is_active: true });
+      if (m.configuration) {
+        Object.entries(m.configuration).forEach(([key, value], i) => {
+          rows.push({ id: i + 2, key, value: value as string, is_active: true });
+        });
+      }
+      map[m.id] = rows;
     });
+    this.configsMap.set(map);
   }
+
+  objectKeys = Object.keys as (obj: any) => string[];
 
   typeLabel(value: string): string {
     return this.types().find(t => t.value === value)?.label ?? value;
@@ -168,28 +177,76 @@ export class PaymentMethodsComponent implements OnInit {
     }
   }
 
+  selectedField  = signal<string>('');
+  fieldValue     = signal<string | null>(null);
+  loadingField   = signal(false);
+
+  readonly FIELD_OPTIONS = [
+    { value: 'name',          label: 'Nombre' },
+    { value: 'value',         label: 'Valor' },
+    { value: 'description',   label: 'Descripción' },
+    { value: 'configuration', label: 'Configuración' },
+  ];
+
+  isDuplicateKey(index: number): boolean {
+    const rows = this.newConfigRows();
+    const key  = rows[index].key.trim();
+    if (!key) return false;
+    return rows.some((r, i) => i !== index && r.key.trim() === key);
+  }
+
+  hasDuplicateKeys(): boolean {
+    const keys = this.newConfigRows().map(r => r.key.trim()).filter(k => k);
+    return keys.length !== new Set(keys).size;
+  }
+
+  onFieldSelect(field: string): void {
+    this.selectedField.set(field);
+    this.fieldValue.set(null);
+    const method = this.configMethod();
+    if (!field || !method) return;
+    this.loadingField.set(true);
+    this.service.getFieldValue(method.id, field).subscribe({
+      next: res => { this.fieldValue.set(res.value); this.loadingField.set(false); },
+      error: ()  => { this.fieldValue.set(null); this.loadingField.set(false); },
+    });
+  }
+
   // ── Tab 1 ──────────────────────────────────────────────
   openCreate(): void {
-    this.form.reset({ name: '', code: '', type: '', is_active: true });
+    this.form.reset({ name: '', value: '', description: '', is_active: true });
     this.editingId.set(null);
     this.serverErrors.set({});
+    this.configRows.set([]);
     this.formMode.set('create');
   }
 
   openEdit(m: PaymentMethod): void {
-    this.form.patchValue(m);
+    this.form.patchValue({ name: m.name, value: m.value, description: m.description, is_active: m.is_active });
     this.editingId.set(m.id);
     this.serverErrors.set({});
+    const rows = m.configuration ? Object.entries(m.configuration).map(([key, value]) => ({ key, value })) : [];
+    this.configRows.set(rows);
     this.formMode.set('edit');
   }
 
   closeForm(): void { this.formMode.set(null); }
 
+  addFormConfigRow(): void    { this.configRows.update(r => [...r, { key: '', value: '' }]); }
+  removeFormConfigRow(i: number): void { this.configRows.update(r => r.filter((_, idx) => idx !== i)); }
+  updateConfigRow(i: number, field: 'key' | 'value', val: string): void {
+    this.configRows.update(r => r.map((row, idx) => idx === i ? { ...row, [field]: val } : row));
+  }
+
   save(): void {
     if (this.form.invalid) return;
     this.saving.set(true);
     this.serverErrors.set({});
-    const body = this.form.getRawValue() as Partial<PaymentMethod>;
+    const body: any = this.form.getRawValue();
+    const rows = this.configRows().filter(r => r.key.trim() && r.value.trim());
+    if (rows.length) {
+      body.config = rows.reduce((acc: any, r: any) => ({ ...acc, [r.key.trim()]: r.value.trim() }), {});
+    }
     const id   = this.editingId();
     const req$ = id ? this.service.update(id, body) : this.service.create(body);
 
@@ -237,6 +294,8 @@ export class PaymentMethodsComponent implements OnInit {
     this.showQr.set(false);
     this.qrDataUrl.set(null);
     this.newConfigRows.set([{ key: '', value: '' }]);
+    this.selectedField.set('');
+    this.fieldValue.set(null);
     this.service.getById(m.id).subscribe(full => {
       this.configMethod.set(full);
       const forms: Record<number, { key: string; value: string; is_active: boolean }> = {};
@@ -249,8 +308,17 @@ export class PaymentMethodsComponent implements OnInit {
 
   closeConfigModal(): void { this.showConfigModal.set(false); this.showQr.set(false); this.qrDataUrl.set(null); }
 
-  addConfigRow(): void {
-    this.newConfigRows.update(rows => [...rows, { key: '', value: '' }]);
+  addConfigRow(): void { this.newConfigRows.update(r => [...r, { key: '', value: '', loading: false }]); }
+
+  onExtraFieldSelect(index: number, field: string): void {
+    this.newConfigRows.update(rows => rows.map((r, i) => i === index ? { ...r, key: field, value: '', loading: !!field } : r));
+    if (!field) return;
+    const method = this.configMethod();
+    if (!method) return;
+    this.service.getFieldValue(method.id, field).subscribe({
+      next: res => this.newConfigRows.update(rows => rows.map((r, i) => i === index ? { ...r, value: res.value, loading: false } : r)),
+      error: ()  => this.newConfigRows.update(rows => rows.map((r, i) => i === index ? { ...r, value: '', loading: false } : r)),
+    });
   }
 
   removeConfigRow(i: number): void {

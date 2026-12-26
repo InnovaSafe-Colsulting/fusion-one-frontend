@@ -68,13 +68,16 @@
 
           <div class="field-group">
             <label class="field-group__label">Rol <span class="required">*</span></label>
-            <select class="field-group__input" [class.field-group__input--error]="fieldError('role_id')"
-              formControlName="role_id">
-              <option [ngValue]="null">Seleccionar rol</option>
-              @for (role of roles(); track role.id) {
-                <option [ngValue]="role.id">{{ role.name }}</option>
-              }
-            </select>
+            <div class="field-group__row">
+              <select class="field-group__input" [class.field-group__input--error]="fieldError('role_id')"
+                formControlName="role_id">
+                <option [ngValue]="null">Seleccionar rol</option>
+                @for (role of roles(); track role.id) {
+                  <option [ngValue]="role.id">{{ role.name }}</option>
+                }
+              </select>
+              <button type="button" class="btn-add-inline" title="Crear rol" (click)="openRoleModal()">+</button>
+            </div>
             @if (fieldError('role_id')) { <span class="field-error">{{ fieldError('role_id') }}</span> }
           </div>
 
@@ -104,3 +107,32 @@
   }
 
 </div>
+
+<!-- Modal crear rol -->
+@if (showRoleModal()) {
+  <div class="modal-backdrop" (click)="closeRoleModal()">
+    <div class="modal-box modal-box--sm" (click)="$event.stopPropagation()">
+      <div class="modal-box__header">
+        <h3 class="modal-box__title">Crear rol</h3>
+        <button class="modal-box__close" (click)="closeRoleModal()">✕</button>
+      </div>
+      <form [formGroup]="roleForm" (ngSubmit)="saveRole()" class="modal-form">
+        <div class="field-group">
+          <label class="field-group__label">Nombre <span class="required">*</span></label>
+          <input class="field-group__input" formControlName="name" type="text" placeholder="Ej: Cajero" />
+          @if (roleErrors()['name']) { <span class="field-error">{{ roleErrors()['name'][0] }}</span> }
+        </div>
+        <div class="field-group">
+          <label class="field-group__label">Descripción</label>
+          <input class="field-group__input" formControlName="description" type="text" placeholder="Descripción del rol" />
+        </div>
+        <div class="modal-box__actions">
+          <button type="button" class="btn btn--ghost" (click)="closeRoleModal()">Cancelar</button>
+          <button type="submit" class="btn btn--primary" [disabled]="savingRole()">
+            @if (savingRole()) { <span class="btn-spinner"></span> } @else { Crear rol }
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}

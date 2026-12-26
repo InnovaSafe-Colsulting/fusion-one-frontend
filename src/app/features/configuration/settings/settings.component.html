@@ -10,17 +10,22 @@
       <span class="settings-loading__spinner"></span>
       <p>Cargando...</p>
     </div>
-  } @else {
+  }
 
-    <!-- Tabs -->
-    <div class="settings-tabs">
-      <button class="settings-tab" [class.settings-tab--active]="activeTab() === 'general'" (click)="setTab('general')">
-        Información General
-      </button>
-      <button class="settings-tab" [class.settings-tab--active]="activeTab() === 'fiscal'" (click)="setTab('fiscal')">
-        Información Fiscal
-      </button>
-    </div>
+  <!-- Tabs -->
+  <div class="settings-tabs">
+    <button class="settings-tab" [class.settings-tab--active]="activeTab() === 'general'" (click)="setTab('general')">
+      Información General
+    </button>
+    <button class="settings-tab" [class.settings-tab--active]="activeTab() === 'fiscal'" (click)="setTab('fiscal')">
+      Información Fiscal
+    </button>
+    <button class="settings-tab" [class.settings-tab--active]="activeTab() === 'assignments'" (click)="setTab('assignments')">
+      Asignaciones Turnos
+    </button>
+  </div>
+
+  @if (!loading()) {
 
     <!-- TAB GENERAL -->
     @if (activeTab() === 'general') {
@@ -176,44 +181,59 @@
       <div class="settings-content">
         <div class="settings-card">
           <h2 class="settings-card__title">Datos fiscales</h2>
-          <form [formGroup]="fiscalForm" (ngSubmit)="saveFiscal()" class="settings-form">
-            <div class="form-grid">
 
-              <div class="field-group">
-                <label class="field-group__label">NIT</label>
-                <input class="field-group__input" formControlName="tax_id" type="text" placeholder="900123456" />
+          @if (true) {
+            <form [formGroup]="fiscalForm" (ngSubmit)="saveFiscal()" class="settings-form">
+              <div class="form-grid">
+
+                <div class="field-group">
+                  <label class="field-group__label">NIT</label>
+                  <input class="field-group__input" formControlName="tax_id" type="text" placeholder="900123456" />
+                </div>
+
+                <div class="field-group">
+                  <label class="field-group__label">Código de verificación</label>
+                  <input class="field-group__input" formControlName="verification_digit" type="text" placeholder="7" />
+                </div>
+
+                <div class="field-group">
+                  <label class="field-group__label">Régimen</label>
+                  <input class="field-group__input" formControlName="tax_regime" type="text" placeholder="Responsable de IVA" />
+                </div>
+
+                <div class="field-group field-group--full">
+                  <label class="field-group__label">Dirección fiscal</label>
+                  <input class="field-group__input" formControlName="fiscal_address" type="text" placeholder="Calle 1 # 2-3" />
+                </div>
+
               </div>
 
-              <div class="field-group">
-                <label class="field-group__label">Código de verificación</label>
-                <input class="field-group__input" formControlName="verification_digit" type="text" placeholder="7" />
+              <div class="form-footer">
+                @if (fiscalStatus() === 'success') { <span class="feedback feedback--ok">✓ Cambios guardados</span> }
+                @if (fiscalStatus() === 'error')   { <span class="feedback feedback--err">✗ Error al guardar</span> }
+                <div class="form-footer__actions">
+                  @if (hasFiscalData()) {
+                    <button class="btn btn--danger-outline" type="button" [disabled]="fiscalStatus() === 'saving'" (click)="deleteFiscal()">
+                      Eliminar datos fiscales
+                    </button>
+                  }
+                  <button class="btn btn--primary" type="submit" [disabled]="fiscalStatus() === 'saving'">
+                    @if (fiscalStatus() === 'saving') { <span class="btn-spinner"></span> } @else { Guardar cambios }
+                  </button>
+                </div>
               </div>
+            </form>
+          }
+        </div>
+      </div>
+    }
 
-              <div class="field-group">
-                <label class="field-group__label">Régimen</label>
-                <input class="field-group__input" formControlName="tax_regime" type="text" placeholder="Responsable de IVA" />
-              </div>
-
-              <div class="field-group field-group--full">
-                <label class="field-group__label">Dirección fiscal</label>
-                <input class="field-group__input" formControlName="fiscal_address" type="text" placeholder="Calle 1 # 2-3" />
-              </div>
-
-            </div>
-
-            <div class="form-footer">
-              @if (fiscalStatus() === 'success') { <span class="feedback feedback--ok">✓ Cambios guardados</span> }
-              @if (fiscalStatus() === 'error')   { <span class="feedback feedback--err">✗ Error al guardar</span> }
-              <div class="form-footer__actions">
-                <button class="btn btn--danger-outline" type="button" [disabled]="fiscalStatus() === 'saving'" (click)="deleteFiscal()">
-                  Eliminar datos fiscales
-                </button>
-                <button class="btn btn--primary" type="submit" [disabled]="fiscalStatus() === 'saving'">
-                  @if (fiscalStatus() === 'saving') { <span class="btn-spinner"></span> } @else { Guardar cambios }
-                </button>
-              </div>
-            </div>
-          </form>
+    <!-- TAB ASSIGNMENTS -->
+    @if (activeTab() === 'assignments') {
+      <div class="settings-content">
+        <div class="settings-card">
+          <h2 class="settings-card__title">Asignaciones de Turnos</h2>
+          <app-shift-assignments-tab />
         </div>
       </div>
     }

@@ -6,12 +6,16 @@ export interface PaymentMethodConfig {
 }
 
 export interface PaymentMethod {
-  id:        number;
-  name:      string;
-  code:      string;
-  type:      string;
-  is_active: boolean;
-  configs?:  PaymentMethodConfig[];
+  id:          number;
+  name:        string;
+  code:        string;
+  type:        string;
+  value:       string;
+  description: string;
+  is_active:   boolean;
+  config?:         Record<string, string>;
+  configuration?:  Record<string, string>;
+  configs?:    PaymentMethodConfig[];
 }
 
 export interface PaymentMethodType {

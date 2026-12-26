@@ -5,6 +5,7 @@ import { forkJoin } from 'rxjs';
 import { UserService } from '../../../../core/services/user.service';
 import { CityService } from '../../../../core/services/city.service';
 import { RoleService } from '../../../../core/services/role.service';
+import { TenantService } from '../../../../core/services/tenant.service';
 import { City } from '../../../../core/models/city.model';
 import { Role } from '../../../../core/models/user.model';
 
@@ -18,19 +19,23 @@ type Mode = 'create' | 'edit';
   styleUrl: './user-form.component.scss',
 })
 export class UserFormComponent implements OnInit {
-  private route       = inject(ActivatedRoute);
-  private router      = inject(Router);
-  private fb          = inject(FormBuilder);
-  private userService = inject(UserService);
-  private cityService = inject(CityService);
-  private roleService = inject(RoleService);
+  private route         = inject(ActivatedRoute);
+  private router        = inject(Router);
+  private fb            = inject(FormBuilder);
+  private userService   = inject(UserService);
+  private cityService   = inject(CityService);
+  private roleService   = inject(RoleService);
+  private tenantService = inject(TenantService);
 
   mode         = signal<Mode>('create');
   loading      = signal(true);
   saving       = signal(false);
+  savingRole   = signal(false);
+  showRoleModal = signal(false);
   cities       = signal<City[]>([]);
   roles        = signal<Role[]>([]);
   serverErrors = signal<Record<string, string[]>>({});
+  roleErrors   = signal<Record<string, string[]>>({});
 
   private userId: number | null = null;
 
@@ -43,6 +48,11 @@ export class UserFormComponent implements OnInit {
     city_id:    [null as number | null, Validators.required],
     role_id:    [null as number | null, Validators.required],
     is_active:  [true],
+  });
+
+  roleForm = this.fb.group({
+    name:        ['', Validators.required],
+    description: [''],
   });
 
   ngOnInit(): void {
@@ -82,6 +92,40 @@ export class UserFormComponent implements OnInit {
   fieldError(field: string): string | null {
     const errs = this.serverErrors()[field];
     return errs?.length ? errs[0] : null;
+  }
+
+  openRoleModal(): void {
+    this.roleForm.reset({ name: '', description: '' });
+    this.roleErrors.set({});
+    this.showRoleModal.set(true);
+  }
+
+  closeRoleModal(): void { this.showRoleModal.set(false); }
+
+  saveRole(): void {
+    if (this.roleForm.invalid) { this.roleForm.markAllAsTouched(); return; }
+    this.savingRole.set(true);
+    const { name, description } = this.roleForm.value;
+    const slug = name!.toLowerCase().replace(/\s+/g, '-') + '-role';
+    const body = {
+      name:        name ?? '',
+      description: description ?? '',
+      slug,
+      tenant_id: +(this.tenantService.getTenantId() ?? 1),
+      is_active: true,
+    };
+    this.roleService.createRole(body).subscribe({
+      next: (role) => {
+        this.roles.update(list => [...list, role]);
+        this.form.patchValue({ role_id: role.id });
+        this.showRoleModal.set(false);
+        this.savingRole.set(false);
+      },
+      error: (err) => {
+        if (err?.status === 422) this.roleErrors.set(err.error.errors ?? {});
+        this.savingRole.set(false);
+      },
+    });
   }
 
   save(): void {

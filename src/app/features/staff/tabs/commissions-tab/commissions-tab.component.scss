@@ -1,0 +1,15 @@
+@use 'variables' as *;
+@use 'mixins' as *;
+@import '../employees-tab/employees-tab.component';
+
+.section-divider {
+  border-top: 2px solid rgba($color-primary, 0.2);
+  padding-top: $spacing-lg;
+  margin-top: $spacing-sm;
+
+  &__title {
+    font-size: $font-size-lg;
+    font-weight: 700;
+    color: $color-text-primary;
+  }
+}

@@ -16,10 +16,12 @@ export class AuthService {
   private tenantService = inject(TenantService);
   private router = inject(Router);
 
-  private readonly TOKEN_KEY = 'accessToken';
+  private readonly TOKEN_KEY    = 'accessToken';
   private readonly TEMP_TOKEN_KEY = 'tempToken';
+  private readonly USER_KEY      = 'currentUser';
 
   isAuthenticated = signal(this.hasValidToken());
+  currentUser     = signal<AuthResponse['user'] | null>(this.getStoredUser());
 
   login(data: LoginRequest) {
     return this.api.post<LoginResponse>('auth/login', data).pipe(
@@ -36,8 +38,10 @@ export class AuthService {
     return this.api.post<AuthResponse>('auth/verify-mfa', body).pipe(
       tap(res => {
         localStorage.setItem(this.TOKEN_KEY, res.accessToken);
+        localStorage.setItem(this.USER_KEY, JSON.stringify(res.user));
         localStorage.removeItem(this.TEMP_TOKEN_KEY);
         this.tenantService.setTenantId(res.tenantId);
+        this.currentUser.set(res.user);
         this.isAuthenticated.set(true);
       })
     );
@@ -62,13 +66,24 @@ export class AuthService {
   logout(): void {
     localStorage.removeItem(this.TOKEN_KEY);
     localStorage.removeItem(this.TEMP_TOKEN_KEY);
+    localStorage.removeItem(this.USER_KEY);
     this.tenantService.clear();
+    this.currentUser.set(null);
     this.isAuthenticated.set(false);
     this.router.navigate(['/auth/login']);
   }
 
   getToken(): string | null {
     return localStorage.getItem(this.TOKEN_KEY);
+  }
+
+  private getStoredUser(): AuthResponse['user'] | null {
+    try {
+      const raw = localStorage.getItem(this.USER_KEY);
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
   }
 
   private hasValidToken(): boolean {

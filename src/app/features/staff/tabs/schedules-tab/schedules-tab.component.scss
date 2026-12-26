@@ -1,0 +1,32 @@
+@use 'variables' as *;
+@use 'mixins' as *;
+@import '../employees-tab/employees-tab.component';
+
+.days-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-xs;
+}
+
+.day-btn {
+  padding: 6px 12px;
+  border-radius: $radius-full;
+  border: 1px solid $color-border;
+  background: transparent;
+  color: $color-text-muted;
+  font-size: $font-size-sm;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background $transition-fast, color $transition-fast, border-color $transition-fast;
+
+  &--selected {
+    background: $color-primary;
+    color: #000;
+    border-color: $color-primary;
+  }
+
+  &:hover:not(.day-btn--selected) {
+    border-color: $color-primary;
+    color: $color-primary;
+  }
+}

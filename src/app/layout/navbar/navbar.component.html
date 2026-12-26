@@ -10,16 +10,18 @@
 
   <div class="navbar__right">
     <!-- Sucursal -->
-    <div class="navbar__branch">
-      <select class="navbar__select" [ngModel]="selectedBranch()" (ngModelChange)="selectedBranch.set($event)">
-        @for (b of branches(); track b.id) {
-          <option [value]="b.id">{{ b.name }}</option>
-        }
-        @if (branches().length === 0) {
-          <option disabled>Sin sucursales</option>
-        }
-      </select>
-    </div>
+    @if (isAdmin()) {
+      <div class="navbar__branch">
+        <select class="navbar__select" [ngModel]="selectedBranch()" (ngModelChange)="selectedBranch.set($event)">
+          @for (b of branches(); track b.id) {
+            <option [value]="b.id">{{ b.name }}</option>
+          }
+          @if (branches().length === 0) {
+            <option disabled>Sin sucursales</option>
+          }
+        </select>
+      </div>
+    }
 
     <!-- Fecha -->
     <div class="navbar__date">

@@ -1,0 +1,507 @@
+<div class="orders-page">
+
+  <!-- Header -->
+  <div class="orders-page__header">
+    <div>
+      <h1 class="orders-page__title">Pedidos</h1>
+      <p class="orders-page__subtitle">Gestión de órdenes del restaurante</p>
+    </div>
+    <button class="btn btn--primary" (click)="openCreate()">＋ Nuevo pedido</button>
+  </div>
+
+  <!-- Filters -->
+  <div class="orders-filters">
+    <select class="orders-filters__select" [ngModel]="filterStatus()" (ngModelChange)="filterStatus.set($event)">
+      @for (opt of statusOptions; track opt.value) {
+        <option [value]="opt.value">{{ opt.label }}</option>
+      }
+    </select>
+    <select class="orders-filters__select" [ngModel]="filterType()" (ngModelChange)="filterType.set($event)">
+      @for (opt of typeOptions; track opt.value) {
+        <option [value]="opt.value">{{ opt.label }}</option>
+      }
+    </select>
+  </div>
+
+  @if (loading()) {
+    <div class="loading"><span class="loading__spinner"></span><p>Cargando pedidos...</p></div>
+  } @else if (filteredOrders().length === 0) {
+    <div class="empty"><span class="empty__icon">🧾</span><p>No hay pedidos para los filtros seleccionados</p></div>
+  } @else {
+    <div class="table-wrapper">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th class="th-sortable" (click)="toggleSort('order_number')"># Orden <span class="sort-icon">{{ sortIcon('order_number') }}</span></th>
+            <th class="th-sortable" (click)="toggleSort('user')">Mesero <span class="sort-icon">{{ sortIcon('user') }}</span></th>
+            <th class="th-sortable" (click)="toggleSort('table')">Mesa <span class="sort-icon">{{ sortIcon('table') }}</span></th>
+            <th class="th-sortable" (click)="toggleSort('status')">Estado <span class="sort-icon">{{ sortIcon('status') }}</span></th>
+            <th class="th-sortable" (click)="toggleSort('subtotal')">Subtotal <span class="sort-icon">{{ sortIcon('subtotal') }}</span></th>
+            <th class="th-sortable" (click)="toggleSort('discount')">Descuento <span class="sort-icon">{{ sortIcon('discount') }}</span></th>
+            <th class="th-sortable" (click)="toggleSort('tax')">Impuesto <span class="sort-icon">{{ sortIcon('tax') }}</span></th>
+            <th class="th-sortable" (click)="toggleSort('tip')">Propina <span class="sort-icon">{{ sortIcon('tip') }}</span></th>
+            <th class="th-sortable" (click)="toggleSort('total')">Total <span class="sort-icon">{{ sortIcon('total') }}</span></th>
+            <th>Opciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (order of filteredOrders(); track order.id) {
+            <tr>
+              <td data-label="# Orden"><span class="order-num">#{{ order.order_number }}</span></td>
+              <td data-label="Mesero"><span class="text-muted">{{ userName(order.user_id) }}</span></td>
+              <td data-label="Mesa"><span class="text-muted">{{ tableName(order.table_id) }}</span></td>
+              <td data-label="Estado">
+                <span class="status-badge" [class]="statusBadge(order.status).cls">{{ statusBadge(order.status).label }}</span>
+              </td>
+              <td data-label="Subtotal">{{ formatCurrency(order.subtotal) }}</td>
+              <td data-label="Descuento">{{ formatCurrency(order.discount) }}</td>
+              <td data-label="Impuesto">{{ formatCurrency(order.tax) }}</td>
+              <td data-label="Propina">{{ formatCurrency(order.tip) }}</td>
+              <td data-label="Total"><strong>{{ formatCurrency(order.total) }}</strong></td>
+              <td data-label="Opciones">
+                <div class="actions">
+                  @if (['open','in_progress','ready'].includes(order.status)) {
+                    <button class="action-btn action-btn--close" (click)="openCloseConfirm(order)" title="Cerrar cuenta">🔓</button>
+                  } @else if (order.status === 'closed') {
+                    <span class="action-btn action-btn--closed" title="Cuenta cerrada">🔒</span>
+                  }
+                  @if (order.status !== 'closed' && order.status !== 'cancelled') {
+                    <button class="action-btn action-btn--edit" (click)="openEdit(order)" title="Editar">✏️</button>
+                  }
+                  <button class="action-btn action-btn--delete" (click)="confirmDelete(order)" title="Eliminar">🗑️</button>
+                </div>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+
+</div>
+
+<!-- ═══ Modal Crear / Editar ═══ -->
+@if (showModal()) {
+  <div class="modal-backdrop" (click)="closeModal()">
+    <div class="modal-box modal-box--xl" (click)="$event.stopPropagation()">
+      <div class="modal-box__header">
+        <h3 class="modal-box__title">{{ editingId() ? 'Editar pedido' : 'Nuevo pedido' }}</h3>
+        <button class="modal-box__close" (click)="closeModal()">✕</button>
+      </div>
+
+      <form [formGroup]="orderForm" (ngSubmit)="save()" class="modal-form">
+
+        <!-- ── Sección: Datos generales ── -->
+        <p class="section-label">Datos generales</p>
+
+        <div class="form-row">
+          <!-- Mesero -->
+          <div class="field-group">
+            <label class="field-group__label">Mesero <span class="required">*</span></label>
+            <select class="field-group__input" [class.field-group__input--error]="fieldError('user_id')" formControlName="user_id">
+              <option [ngValue]="null">Seleccionar mesero...</option>
+              @for (u of waiters(); track u.id) {
+                <option [ngValue]="u.id">{{ u.first_name }} {{ u.last_name }}</option>
+              }
+            </select>
+            @if (fieldError('user_id')) { <span class="field-error">{{ fieldError('user_id') }}</span> }
+          </div>
+
+          <!-- Mesa -->
+          <div class="field-group">
+            <label class="field-group__label">Mesa</label>
+            <select class="field-group__input" formControlName="table_id">
+              <option [ngValue]="null">Sin mesa</option>
+              @for (t of tables(); track t.id) {
+                <option [ngValue]="t.id">{{ t.name }}{{ t.area ? ' — ' + t.area : '' }}</option>
+              }
+            </select>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <!-- Cliente -->
+          <div class="field-group">
+            <label class="field-group__label">Cliente</label>
+            <div class="input-with-action">
+              <select class="field-group__input" formControlName="customer_id">
+                <option [ngValue]="null">Sin cliente</option>
+                @for (c of customers(); track c.id) {
+                  <option [ngValue]="c.id">{{ c.first_name }} {{ c.last_name }}</option>
+                }
+              </select>
+              <button type="button" class="btn-inline" (click)="showNewCustomer.update(v => !v)" title="Nuevo cliente">＋</button>
+            </div>
+          </div>
+
+          <!-- # Orden -->
+          <div class="field-group">
+            <label class="field-group__label">Número de orden</label>
+            <input class="field-group__input" type="number" formControlName="order_number" readonly style="opacity:0.6;cursor:default" />
+          </div>
+        </div>
+
+        <div class="form-row">
+          <!-- Tipo -->
+          <div class="field-group">
+            <label class="field-group__label">Tipo <span class="required">*</span></label>
+            <select class="field-group__input" [class.field-group__input--error]="fieldError('type')" formControlName="type">
+              <option value="table">Mesa</option>
+              <option value="takeaway">Para llevar</option>
+              <option value="delivery">Delivery</option>
+            </select>
+            @if (fieldError('type')) { <span class="field-error">{{ fieldError('type') }}</span> }
+          </div>
+
+          <!-- Estado -->
+          <div class="field-group">
+            <label class="field-group__label">Estado <span class="required">*</span></label>
+            <select class="field-group__input" [class.field-group__input--error]="fieldError('status')" formControlName="status">
+              @for (opt of statusOptions.slice(1); track opt.value) {
+                <option [value]="opt.value">{{ opt.label }}</option>
+              }
+            </select>
+            @if (fieldError('status')) { <span class="field-error">{{ fieldError('status') }}</span> }
+          </div>
+        </div>
+
+        <div class="field-group">
+          <label class="field-group__label">Notas</label>
+          <input class="field-group__input" type="text" placeholder="Notas adicionales..." formControlName="notes" />
+        </div>
+
+        <div class="form-row">
+          <div class="field-group">
+            <label class="field-group__label">Abierta el</label>
+            <input class="field-group__input" type="datetime-local" formControlName="opened_at" />
+          </div>
+          <div class="field-group">
+            <label class="field-group__label">Cerrada el</label>
+            <input class="field-group__input" type="datetime-local" formControlName="closed_at" />
+          </div>
+        </div>
+
+        <!-- ── Mini formulario cliente ── -->
+        @if (showNewCustomer()) {
+          <div class="customer-form">
+            <p class="section-label">Nuevo cliente</p>
+            <div class="form-row">
+              <div class="field-group">
+                <label class="field-group__label">Tipo documento <span class="required">*</span></label>
+                <select class="field-group__input" [class.field-group__input--error]="customerFieldError('document_type')" [formControl]="$any(customerForm.get('document_type'))">
+                  <option value="">Seleccionar...</option>
+                  @for (d of docTypes; track d) { <option [value]="d">{{ d }}</option> }
+                </select>
+                @if (customerFieldError('document_type')) { <span class="field-error">{{ customerFieldError('document_type') }}</span> }
+              </div>
+              <div class="field-group">
+                <label class="field-group__label">Número documento <span class="required">*</span></label>
+                <input class="field-group__input" [class.field-group__input--error]="customerFieldError('document_number')" type="text" [formControl]="$any(customerForm.get('document_number'))" />
+                @if (customerFieldError('document_number')) { <span class="field-error">{{ customerFieldError('document_number') }}</span> }
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="field-group">
+                <label class="field-group__label">Nombres <span class="required">*</span></label>
+                <input class="field-group__input" [class.field-group__input--error]="customerFieldError('first_name')" type="text" [formControl]="$any(customerForm.get('first_name'))" />
+                @if (customerFieldError('first_name')) { <span class="field-error">{{ customerFieldError('first_name') }}</span> }
+              </div>
+              <div class="field-group">
+                <label class="field-group__label">Apellidos <span class="required">*</span></label>
+                <input class="field-group__input" [class.field-group__input--error]="customerFieldError('last_name')" type="text" [formControl]="$any(customerForm.get('last_name'))" />
+                @if (customerFieldError('last_name')) { <span class="field-error">{{ customerFieldError('last_name') }}</span> }
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="field-group">
+                <label class="field-group__label">Correo</label>
+                <input class="field-group__input" [class.field-group__input--error]="customerFieldError('email')" type="email" [formControl]="$any(customerForm.get('email'))" />
+                @if (customerFieldError('email')) { <span class="field-error">{{ customerFieldError('email') }}</span> }
+              </div>
+              <div class="field-group">
+                <label class="field-group__label">Teléfono</label>
+                <input class="field-group__input" type="text" [formControl]="$any(customerForm.get('phone'))" />
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="field-group">
+                <label class="field-group__label">Cumpleaños</label>
+                <input class="field-group__input" type="date" [formControl]="$any(customerForm.get('birthdate'))" />
+              </div>
+              <div class="field-group">
+                <label class="field-group__label">Estado</label>
+                <select class="field-group__input" [formControl]="$any(customerForm.get('is_active'))">
+                  <option [ngValue]="true">Activo</option>
+                  <option [ngValue]="false">Inactivo</option>
+                </select>
+              </div>
+            </div>
+            <div class="field-group">
+              <label class="field-group__label">Comentarios</label>
+              <input class="field-group__input" type="text" [formControl]="$any(customerForm.get('comments'))" />
+            </div>
+            <div class="customer-form__actions">
+              <button type="button" class="btn btn--ghost" (click)="showNewCustomer.set(false)">Cancelar</button>
+              <button type="button" class="btn btn--primary" [disabled]="savingCustomer()" (click)="saveCustomer()">
+                @if (savingCustomer()) { <span class="btn-spinner"></span> } @else { Guardar cliente }
+              </button>
+            </div>
+          </div>
+        }
+
+        <!-- ── Sección: Productos ── -->
+        <p class="section-label">Productos del pedido</p>
+
+        @if (itemRows().length === 0 && !showAddItemRow()) {
+          <div class="items-empty">🍽️ Sin productos en el pedido</div>
+        }
+
+        @if (itemRows().length > 0) {
+          <div class="items-table-wrapper">
+            <table class="items-table">
+              <thead>
+                <tr>
+                  <th>Producto</th>
+                  <th>Variante</th>
+                  <th>Cant.</th>
+                  <th>P. Unit.</th>
+                  <th>Desc.</th>
+                  <th>Subtotal</th>
+                  <th>Notas</th>
+                  <th>Estado</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (row of itemRows(); track $index) {
+                  <tr>
+                    <td data-label="Producto">
+                      <select class="field-group__input field-group__input--sm"
+                        [ngModel]="row.product_id" [ngModelOptions]="{standalone: true}"
+                        (ngModelChange)="onRowProductChange($index, $event)">
+                        <option [ngValue]="undefined">—</option>
+                        @for (p of products(); track p.id) {
+                          <option [value]="p.id">{{ p.name }}</option>
+                        }
+                      </select>
+                    </td>
+                    <td data-label="Variante">
+                      @if (row._loadingVariants) {
+                        <span class="text-muted">...</span>
+                      } @else if (row._variants.length) {
+                        <select class="field-group__input field-group__input--sm"
+                          [ngModel]="row.product_variant_id" [ngModelOptions]="{standalone: true}"
+                          (ngModelChange)="updateRow($index, 'product_variant_id', $event ? +$event : null)">
+                          <option [ngValue]="null">Sin variante</option>
+                          @for (v of row._variants; track v.id) {
+                            <option [value]="v.id">{{ v.name }}</option>
+                          }
+                        </select>
+                      } @else {
+                        <span class="text-muted">—</span>
+                      }
+                    </td>
+                    <td data-label="Cant.">
+                      <input class="field-group__input field-group__input--sm field-group__input--num" type="number" min="1"
+                        [ngModel]="row.quantity" [ngModelOptions]="{standalone: true}"
+                        (ngModelChange)="updateRow($index, 'quantity', +$event)" />
+                    </td>
+                    <td data-label="P. Unit.">
+                      <input class="field-group__input field-group__input--sm field-group__input--num" type="number" min="0"
+                        [ngModel]="row.unit_price" [ngModelOptions]="{standalone: true}"
+                        (ngModelChange)="updateRow($index, 'unit_price', +$event)" />
+                    </td>
+                    <td data-label="Desc.">
+                      <input class="field-group__input field-group__input--sm field-group__input--num" type="number" min="0"
+                        [ngModel]="row.discount" [ngModelOptions]="{standalone: true}"
+                        (ngModelChange)="updateRow($index, 'discount', +$event)" />
+                    </td>
+                    <td data-label="Subtotal">
+                      <span class="text-muted">{{ formatCurrency((row.unit_price ?? 0) * (row.quantity ?? 1) - (row.discount ?? 0)) }}</span>
+                    </td>
+                    <td data-label="Notas">
+                      <input class="field-group__input field-group__input--sm" type="text" placeholder="Notas..."
+                        [ngModel]="row.notes" [ngModelOptions]="{standalone: true}"
+                        (ngModelChange)="updateRow($index, 'notes', $event)" />
+                    </td>
+                    <td data-label="Estado">
+                      <select class="field-group__input field-group__input--sm"
+                        [ngModel]="row.status" [ngModelOptions]="{standalone: true}"
+                        (ngModelChange)="updateRow($index, 'status', $event)">
+                        @for (opt of itemStatusOptions; track opt.value) {
+                          <option [value]="opt.value">{{ opt.label }}</option>
+                        }
+                      </select>
+                    </td>
+                    <td>
+                      <button type="button" class="action-btn action-btn--delete" (click)="removeRow($index)" title="Quitar">🗑️</button>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+
+        <!-- Fila nuevo item -->
+        @if (showAddItemRow()) {
+          <div class="new-item-form">
+            <div class="form-row form-row--3">
+              <div class="field-group">
+                <label class="field-group__label">Producto <span class="required">*</span></label>
+                <select class="field-group__input"
+                  [ngModel]="newItem().product_id" [ngModelOptions]="{standalone: true}"
+                  (ngModelChange)="onNewItemProductChange($event)">
+                  <option [ngValue]="undefined">Seleccionar...</option>
+                  @for (p of products(); track p.id) {
+                    <option [value]="p.id">{{ p.name }}</option>
+                  }
+                </select>
+              </div>
+              <div class="field-group">
+                <label class="field-group__label">Variante</label>
+                @if (newItem()._loadingVariants) {
+                  <input class="field-group__input" disabled placeholder="Cargando..." />
+                } @else if (newItem()._variants!.length) {
+                  <select class="field-group__input"
+                    [ngModel]="newItem().product_variant_id" [ngModelOptions]="{standalone: true}"
+                    (ngModelChange)="newItem.update(i => ({...i, product_variant_id: $event ? +$event : null}))">
+                    <option [ngValue]="null">Sin variante</option>
+                    @for (v of newItem()._variants!; track v.id) {
+                      <option [value]="v.id">{{ v.name }}</option>
+                    }
+                  </select>
+                } @else {
+                  <input class="field-group__input" disabled placeholder="Sin variantes" />
+                }
+              </div>
+              <div class="field-group">
+                <label class="field-group__label">Cantidad <span class="required">*</span></label>
+                <input class="field-group__input" type="number" min="1"
+                  [ngModel]="newItem().quantity" [ngModelOptions]="{standalone: true}"
+                  (ngModelChange)="newItem.update(i => ({...i, quantity: +$event}))" />
+              </div>
+            </div>
+            <div class="form-row form-row--3">
+              <div class="field-group">
+                <label class="field-group__label">Precio unitario</label>
+                <input class="field-group__input" type="number" min="0"
+                  [ngModel]="newItem().unit_price" [ngModelOptions]="{standalone: true}"
+                  (ngModelChange)="newItem.update(i => ({...i, unit_price: +$event}))" />
+              </div>
+              <div class="field-group">
+                <label class="field-group__label">Descuento</label>
+                <input class="field-group__input" type="number" min="0"
+                  [ngModel]="newItem().discount" [ngModelOptions]="{standalone: true}"
+                  (ngModelChange)="newItem.update(i => ({...i, discount: +$event}))" />
+              </div>
+              <div class="field-group">
+                <label class="field-group__label">Estado</label>
+                <select class="field-group__input"
+                  [ngModel]="newItem().status" [ngModelOptions]="{standalone: true}"
+                  (ngModelChange)="newItem.update(i => ({...i, status: $event}))">
+                  @for (opt of itemStatusOptions; track opt.value) {
+                    <option [value]="opt.value">{{ opt.label }}</option>
+                  }
+                </select>
+              </div>
+            </div>
+            <div class="field-group">
+              <label class="field-group__label">Notas</label>
+              <input class="field-group__input" type="text" placeholder="Ej: Sin cebolla"
+                [ngModel]="newItem().notes" [ngModelOptions]="{standalone: true}"
+                (ngModelChange)="newItem.update(i => ({...i, notes: $event}))" />
+            </div>
+            <div class="new-item-form__actions">
+              <button type="button" class="btn btn--ghost" (click)="showAddItemRow.set(false)">Cancelar</button>
+              <button type="button" class="btn btn--primary" [disabled]="!newItem().product_id" (click)="addItemRow()">Agregar</button>
+            </div>
+          </div>
+        }
+
+        @if (!showAddItemRow()) {
+          <button type="button" class="btn btn--ghost btn--dashed" (click)="showAddItemRow.set(true)">＋ Agregar producto</button>
+        }
+
+        <!-- ── Sección: Financiero ── -->
+        <p class="section-label">Financiero</p>
+        <div class="form-row form-row--3">
+          <div class="field-group">
+            <label class="field-group__label">Subtotal</label>
+            <input class="field-group__input" type="number" min="0" formControlName="subtotal" />
+          </div>
+          <div class="field-group">
+            <label class="field-group__label">Descuento</label>
+            <input class="field-group__input" type="number" min="0" formControlName="discount" />
+          </div>
+          <div class="field-group">
+            <label class="field-group__label">Impuesto</label>
+            <input class="field-group__input" type="number" min="0" formControlName="tax" />
+          </div>
+        </div>
+        <div class="form-row form-row--2">
+          <div class="field-group">
+            <label class="field-group__label">Propina</label>
+            <input class="field-group__input" type="number" min="0" formControlName="tip" />
+          </div>
+          <div class="field-group">
+            <label class="field-group__label">Total</label>
+            <input class="field-group__input" type="number" min="0" formControlName="total" />
+          </div>
+        </div>
+
+        <div class="modal-box__actions">
+          <button type="button" class="btn btn--ghost" (click)="closeModal()">Cancelar</button>
+          <button type="submit" class="btn btn--primary" [disabled]="saving() || orderForm.invalid">
+            @if (saving()) { <span class="btn-spinner"></span> } @else { Guardar }
+          </button>
+        </div>
+
+      </form>
+    </div>
+  </div>
+}
+
+<!-- ═══ Modal Cerrar cuenta ═══ -->
+@if (closingOrder()) {
+  <div class="modal-backdrop" (click)="cancelClose()">
+    <div class="modal-box modal-box--sm modal-box--centered" (click)="$event.stopPropagation()">
+      <p class="modal-box__icon">🔒</p>
+      <h3 class="modal-box__title">Cerrar cuenta</h3>
+      <p class="modal-box__message">
+        Orden <strong>#{{ closingOrder()!.order_number }}</strong><br/>
+        Total: <strong>{{ formatCurrency(closingOrder()!.total) }}</strong><br/><br/>
+        Se cerrará el pedido y se generará un <strong>comprobante interno</strong>.
+      </p>
+      <div class="modal-box__actions modal-box__actions--center">
+        <button class="btn btn--ghost" (click)="cancelClose()">Cancelar</button>
+        <button class="btn btn--primary" (click)="confirmClose()">Sí, cerrar</button>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- ═══ Modal Eliminar ═══ -->
+@if (toDelete()) {
+  <div class="modal-backdrop" (click)="cancelDelete()">
+    <div class="modal-box modal-box--sm modal-box--centered" (click)="$event.stopPropagation()">
+      <p class="modal-box__icon">🗑️</p>
+      <h3 class="modal-box__title">¿Eliminar pedido?</h3>
+      <p class="modal-box__message">¿Estás seguro de eliminar el pedido <strong>#{{ toDelete()!.order_number }}</strong>? Esta acción no se puede deshacer.</p>
+      <div class="modal-box__actions modal-box__actions--center">
+        <button class="btn btn--ghost" (click)="cancelDelete()">No, cancelar</button>
+        <button class="btn btn--danger" (click)="doDelete()">Sí, eliminar</button>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- Toast -->
+@if (toast()) {
+  <div class="orders-toast" [class.orders-toast--error]="toast()!.type === 'error'">
+    <span class="orders-toast__icon">{{ toast()!.type === 'success' ? '✅' : '❌' }}</span>
+    <p class="orders-toast__msg">{{ toast()!.message }}</p>
+    <button class="orders-toast__close" (click)="closeToast()">✕</button>
+    <span class="orders-toast__bar"></span>
+  </div>
+}

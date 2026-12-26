@@ -7,13 +7,15 @@ import { CityService } from '../../../core/services/city.service';
 import { City } from '../../../core/models/city.model';
 import { FiscalData } from '../../../core/models/fiscal-data.model';
 import { Tenant, CompanyUser } from '../../../core/models/company.model';
+import { ShiftAssignmentsTabComponent } from './tabs/shift-assignments-tab/shift-assignments-tab.component';
 
 type Status = 'idle' | 'saving' | 'success' | 'error';
+type SettingsTab = 'general' | 'fiscal' | 'assignments';
 
 @Component({
   selector: 'app-settings',
   standalone: true,
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, ShiftAssignmentsTabComponent],
   templateUrl: './settings.component.html',
   styleUrl: './settings.component.scss',
 })
@@ -23,7 +25,7 @@ export class SettingsComponent implements OnInit {
   private fiscalService   = inject(FiscalDataService);
   private cityService     = inject(CityService);
 
-  activeTab     = signal<'general' | 'fiscal'>('general');
+  activeTab     = signal<SettingsTab>('general');
   loading       = signal(true);
   cities        = signal<City[]>([]);
   logoUrl       = signal<string | null>(null);
@@ -38,7 +40,9 @@ export class SettingsComponent implements OnInit {
     cellphone:  [''],
   });
 
-  contactStatus = signal<Status>('idle');
+  hasFiscalData  = signal(false);
+  showFiscalForm = signal(false);
+  contactStatus  = signal<Status>('idle');
   contactUser   = signal<CompanyUser | null>(null);
   generalStatus = signal<Status>('idle');
   fiscalStatus  = signal<Status>('idle');
@@ -68,49 +72,53 @@ export class SettingsComponent implements OnInit {
       company: this.companyService.getCompany(),
       fiscal:  this.fiscalService.getFiscalData(),
       cities:  this.cityService.getCities(),
-    }).subscribe(({ company, fiscal, cities }) => {
-      this.cities.set(cities);
+    }).subscribe({
+      next: ({ company, fiscal, cities }) => {
+        this.cities.set(cities);
 
-      if (company?.tenant) {
-        const t = company.tenant;
-        this.generalForm.patchValue({
-          name:            t.name,
-          commercial_name: t.commercial_name,
-          legal_name:      t.legal_name,
-          email:           t.email,
-          phone:           t.phone,
-          address:         t.address,
-          neighboarhood:   t.neighboarhood,
-          timezone:        t.timezone,
-          city_id:         t.city_id,
-        });
-        this.logoUrl.set(t.logo);
-      }
+        if (company?.tenant) {
+          const t = company.tenant;
+          this.generalForm.patchValue({
+            name:            t.name,
+            commercial_name: t.commercial_name,
+            legal_name:      t.legal_name,
+            email:           t.email,
+            phone:           t.phone,
+            address:         t.address,
+            neighboarhood:   t.neighboarhood,
+            timezone:        t.timezone,
+            city_id:         t.city_id,
+          });
+          this.logoUrl.set(t.logo);
+        }
 
-      if (company?.user) {
-        this.contactUser.set(company.user);
-        this.contactForm.patchValue({
-          first_name: company.user.first_name,
-          last_name:  company.user.last_name,
-          email:      company.user.email,
-          cellphone:  company.user.cellphone,
-        });
-      }
+        if (company?.user) {
+          this.contactUser.set(company.user);
+          this.contactForm.patchValue({
+            first_name: company.user.first_name,
+            last_name:  company.user.last_name,
+            email:      company.user.email,
+            cellphone:  company.user.cellphone,
+          });
+        }
 
-      if (fiscal?.tax_id) {
-        this.fiscalForm.patchValue({
-          tax_id:             fiscal.tax_id,
-          verification_digit: fiscal.verification_digit,
-          tax_regime:         fiscal.tax_regime,
-          fiscal_address:     fiscal.fiscal_address,
-        });
-      }
+        if (fiscal?.tax_id) {
+          this.hasFiscalData.set(true);
+          this.fiscalForm.patchValue({
+            tax_id:             fiscal.tax_id,
+            verification_digit: fiscal.verification_digit,
+            tax_regime:         fiscal.tax_regime,
+            fiscal_address:     fiscal.fiscal_address,
+          });
+        }
 
-      this.loading.set(false);
+        this.loading.set(false);
+      },
+      error: () => this.loading.set(false),
     });
   }
 
-  setTab(tab: 'general' | 'fiscal'): void {
+  setTab(tab: SettingsTab): void {
     this.activeTab.set(tab);
   }
 
@@ -195,8 +203,13 @@ export class SettingsComponent implements OnInit {
   // ── Fiscal ────────────────────────────────────────────
   saveFiscal(): void {
     this.fiscalStatus.set('saving');
-    this.fiscalService.updateFiscalData(this.fiscalForm.value as Partial<FiscalData>).subscribe({
+    const body = this.fiscalForm.value as Partial<FiscalData>;
+    const req$ = this.hasFiscalData()
+      ? this.fiscalService.updateFiscalData(body)
+      : this.fiscalService.createFiscalData(body);
+    req$.subscribe({
       next: () => {
+        this.hasFiscalData.set(true);
         this.fiscalStatus.set('success');
         setTimeout(() => this.fiscalStatus.set('idle'), 3000);
       },
@@ -212,6 +225,8 @@ export class SettingsComponent implements OnInit {
     this.fiscalService.deleteFiscalData().subscribe({
       next: () => {
         this.fiscalForm.reset();
+        this.hasFiscalData.set(false);
+        this.showFiscalForm.set(false);
         this.fiscalStatus.set('idle');
       },
       error: () => {

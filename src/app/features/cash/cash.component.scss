@@ -1,0 +1,498 @@
+@use 'variables' as *;
+@use 'mixins' as *;
+
+// ── Page ───────────────────────────────────────────────────────────────────
+.cash-page {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-lg;
+
+  &__header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: $spacing-md;
+  }
+
+  &__title    { font-size: $font-size-xl; font-weight: 700; color: $color-text-primary; margin: 0; }
+  &__subtitle { font-size: $font-size-sm; color: $color-text-secondary; margin-top: 2px; }
+}
+
+// ── Buttons ────────────────────────────────────────────────────────────────
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: $spacing-xs;
+  padding: $spacing-sm $spacing-lg;
+  border-radius: $radius-md;
+  font-size: $font-size-sm;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: opacity $transition-fast, background $transition-fast;
+  white-space: nowrap;
+
+  &:disabled { opacity: 0.5; cursor: not-allowed; }
+  &--primary { background: $color-primary; color: #000; &:hover:not(:disabled) { opacity: 0.85; } }
+  &--danger  { background: $color-error; color: #fff; &:hover:not(:disabled) { opacity: 0.85; } }
+  &--ghost   { background: transparent; border-color: $color-border; color: $color-text-muted; &:hover:not(:disabled) { color: $color-text-primary; border-color: $color-text-muted; } }
+  &--sm      { padding: 4px 10px; font-size: 12px; }
+  &--lg      { padding: $spacing-md $spacing-xl; font-size: $font-size-base; }
+  &--full    { width: 100%; justify-content: center; }
+}
+
+.btn-spinner {
+  display: inline-block;
+  width: 14px; height: 14px;
+  border: 2px solid rgba(0,0,0,0.2);
+  border-top-color: currentColor;
+  border-radius: $radius-full;
+  animation: spin 0.7s linear infinite;
+}
+
+// ── Loading / Empty ────────────────────────────────────────────────────────
+.loading {
+  @include flex-center;
+  flex-direction: column;
+  gap: $spacing-md;
+  padding: $spacing-2xl;
+  color: $color-text-muted;
+
+  &__spinner {
+    width: 36px; height: 36px;
+    border: 3px solid rgba($color-primary, 0.2);
+    border-top-color: $color-primary;
+    border-radius: $radius-full;
+    animation: spin 0.8s linear infinite;
+  }
+}
+
+.empty {
+  @include flex-center;
+  flex-direction: column;
+  gap: $spacing-md;
+  padding: $spacing-2xl;
+  color: $color-text-muted;
+  text-align: center;
+
+  &__icon { font-size: 2.5rem; }
+  p { font-size: $font-size-sm; max-width: 320px; line-height: 1.5; }
+}
+
+// ── Table ──────────────────────────────────────────────────────────────────
+.table-wrapper {
+  @include card;
+  padding: 0;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 600px;
+
+  thead tr { border-bottom: 1px solid $color-border; }
+
+  th {
+    padding: $spacing-md;
+    text-align: left;
+    font-size: $font-size-sm;
+    font-weight: 600;
+    color: $color-primary;
+    white-space: nowrap;
+  }
+
+  td {
+    padding: $spacing-md;
+    font-size: $font-size-sm;
+    color: $color-text-primary;
+    border-bottom: 1px solid rgba($color-border, 0.5);
+    vertical-align: middle;
+  }
+
+  tbody tr {
+    transition: background $transition-fast;
+    &:hover { background: rgba($color-primary, 0.04); }
+    &:last-child td { border-bottom: none; }
+  }
+
+  &--compact {
+    td, th { padding: $spacing-sm $spacing-md; font-size: $font-size-sm; }
+  }
+}
+
+// ── Badge btn ──────────────────────────────────────────────────────────────
+.badge-btn {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: $radius-full;
+  font-size: 11px;
+  font-weight: 600;
+  border: none;
+  cursor: default;
+
+  &--active   { background: rgba($color-success, 0.15); color: $color-success; }
+  &--inactive { background: rgba($color-error, 0.12); color: $color-error; }
+}
+
+// ── Modal ──────────────────────────────────────────────────────────────────
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.65);
+  @include flex-center;
+  z-index: $z-modal;
+  padding: $spacing-md;
+  align-items: flex-start;
+  overflow-y: auto;
+}
+
+.modal-box {
+  @include card;
+  width: 100%;
+  max-width: 540px;
+  margin: auto;
+  animation: fadeInUp 0.25s ease both;
+
+  &--lg  { max-width: 720px; }
+  &--xl  { max-width: 860px; }
+
+  &--sm {
+    max-width: 400px;
+    @include flex-center;
+    flex-direction: column;
+    gap: $spacing-md;
+  }
+
+  &__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: $spacing-md;
+    padding-bottom: $spacing-sm;
+    border-bottom: 1px solid $color-border;
+  }
+
+  &__title { font-size: $font-size-lg; font-weight: 700; color: $color-text-primary; }
+
+  &__close {
+    background: transparent; border: none; color: $color-text-muted;
+    cursor: pointer; font-size: 16px; padding: 4px 8px; border-radius: $radius-sm;
+    &:hover { color: $color-text-primary; }
+  }
+
+  &__actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: $spacing-sm;
+    flex-wrap: wrap;
+    padding-top: $spacing-md;
+    border-top: 1px solid $color-border;
+    margin-top: $spacing-md;
+
+    &--col {
+      flex-direction: column;
+      align-items: stretch;
+    }
+
+    &--row {
+      display: flex;
+      gap: $spacing-sm;
+      justify-content: flex-end;
+    }
+  }
+}
+
+.modal-form {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-md;
+}
+
+// ── Form ───────────────────────────────────────────────────────────────────
+.form-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: $spacing-md;
+
+  @include respond-to('sm') { grid-template-columns: 1fr; }
+}
+
+.field-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+
+  &--full { grid-column: 1 / -1; }
+
+  &__label { font-size: $font-size-sm; color: $color-text-muted; font-weight: 500; }
+
+  &__input {
+    background: $color-bg-overlay;
+    border: 1px solid $color-border;
+    border-radius: $radius-md;
+    padding: $spacing-sm $spacing-md;
+    color: $color-text-primary;
+    font-size: $font-size-base;
+    outline: none;
+    width: 100%;
+    transition: border-color $transition-fast, box-shadow $transition-fast;
+    resize: vertical;
+
+    &:focus    { border-color: $color-primary; box-shadow: 0 0 0 3px rgba($color-primary, 0.1); }
+    &:disabled, &[readonly] { opacity: 0.55; cursor: not-allowed; }
+
+    &--negative { border-color: $color-error !important; color: $color-error; font-weight: 700; }
+    &--positive { border-color: $color-success !important; color: $color-success; font-weight: 700; }
+  }
+}
+
+.field-error { font-size: 12px; color: $color-error; margin-top: 2px; }
+.required    { color: $color-error; }
+
+// ── Section divider ────────────────────────────────────────────────────────
+.section-divider {
+  border-top: 1px solid $color-border;
+  padding-top: $spacing-sm;
+  margin-top: $spacing-sm;
+
+  &__title { font-size: $font-size-sm; font-weight: 600; color: $color-text-muted; text-transform: uppercase; letter-spacing: .05em; }
+}
+
+// ── Closed state ───────────────────────────────────────────────────────────
+.cash-closed {
+  @include flex-center;
+  flex-direction: column;
+  gap: $spacing-md;
+  padding: $spacing-2xl $spacing-md;
+  text-align: center;
+
+  &__icon  { font-size: 3.5rem; }
+  &__title { font-size: $font-size-lg; font-weight: 700; color: $color-text-primary; margin: 0; }
+  &__desc  { color: $color-text-muted; font-size: $font-size-sm; margin: 0; max-width: 360px; line-height: 1.6; }
+}
+
+// ── Cash card ──────────────────────────────────────────────────────────────
+.cash-card {
+  @include card;
+
+  &--negative { border-color: $color-error; background: rgba($color-error, 0.05); }
+
+  &__row {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: $spacing-md;
+    margin-bottom: $spacing-md;
+
+    @media (min-width: 480px) { grid-template-columns: 1fr 1fr; }
+  }
+
+  &__info    { display: flex; flex-direction: column; gap: 4px; }
+  &__label   { font-size: 11px; color: $color-text-muted; text-transform: uppercase; letter-spacing: .05em; font-weight: 600; }
+  &__value   { font-size: $font-size-base; font-weight: 600; color: $color-text-primary; }
+  &__code    { font-weight: 400; color: $color-text-muted; }
+
+  &__balance-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: $spacing-sm;
+    padding-top: $spacing-md;
+    border-top: 1px solid $color-border;
+  }
+
+  &__balance-label { font-size: $font-size-sm; color: $color-text-muted; }
+
+  &__balance {
+    font-size: 1.75rem;
+    font-weight: 800;
+    color: $color-text-primary;
+    display: flex;
+    align-items: center;
+    gap: $spacing-sm;
+
+    &--negative { color: $color-error; }
+  }
+
+  &__neg-badge {
+    font-size: 11px;
+    font-weight: 600;
+    background: rgba($color-error, 0.15);
+    color: $color-error;
+    padding: 2px 8px;
+    border-radius: $radius-full;
+  }
+}
+
+// ── Action buttons ─────────────────────────────────────────────────────────
+.cash-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: $spacing-md;
+
+  @media (min-width: 600px) { grid-template-columns: repeat(4, 1fr); }
+}
+
+.cash-action-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: $spacing-xs;
+  padding: $spacing-lg $spacing-md;
+  border: 1px solid $color-border;
+  border-radius: $radius-lg;
+  background: $color-bg-surface;
+  cursor: pointer;
+  font-size: $font-size-sm;
+  font-weight: 600;
+  color: $color-text-primary;
+  transition: background $transition-fast, transform $transition-fast, border-color $transition-fast;
+  box-shadow: $shadow-sm;
+
+  &:hover  { background: $color-bg-overlay; transform: translateY(-2px); }
+  &:active { transform: translateY(0); }
+
+  &__icon { font-size: 1.75rem; }
+
+  &--income     { &:hover { border-color: $color-success; } }
+  &--withdrawal { &:hover { border-color: $color-error; } }
+  &--movements  { &:hover { border-color: $color-primary; } }
+  &--close      { color: $color-error; &:hover { border-color: $color-error; } }
+}
+
+// ── Close summary ──────────────────────────────────────────────────────────
+.close-summary {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: $spacing-md;
+
+  @media (min-width: 480px) { grid-template-columns: repeat(3, 1fr); }
+
+  &__item {
+    background: $color-bg-overlay;
+    border: 1px solid $color-border;
+    border-radius: $radius-md;
+    padding: $spacing-md;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  &__label { font-size: 11px; color: $color-text-muted; text-transform: uppercase; letter-spacing: .05em; font-weight: 600; }
+
+  &__value {
+    font-size: $font-size-lg;
+    font-weight: 700;
+    color: $color-text-primary;
+
+    &--income     { color: $color-success; }
+    &--withdrawal { color: $color-error; }
+  }
+}
+
+// ── Movement badge ─────────────────────────────────────────────────────────
+.mov-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: $radius-full;
+  font-size: 11px;
+  font-weight: 600;
+
+  &--income     { background: rgba($color-success, 0.15); color: $color-success; }
+  &--withdrawal { background: rgba($color-error, 0.12); color: $color-error; }
+}
+
+// ── Helpers ────────────────────────────────────────────────────────────────
+.text-negative { color: $color-error; font-weight: 600; }
+
+.cash-skip-btn {
+  width: 100%;
+  justify-content: center;
+  color: $color-text-muted;
+  font-size: $font-size-sm;
+  border-style: dashed;
+}
+
+// ── Toast ──────────────────────────────────────────────────────────────────
+.cash-toast {
+  position: fixed;
+  bottom: $spacing-xl;
+  right: $spacing-xl;
+  display: flex;
+  align-items: center;
+  gap: $spacing-sm;
+  background: $color-bg-surface;
+  border: 1px solid $color-border;
+  border-left: 4px solid $color-primary;
+  border-radius: $radius-md;
+  padding: $spacing-md $spacing-lg;
+  box-shadow: $shadow-lg;
+  z-index: $z-toast;
+  max-width: 400px;
+  animation: slideInRight 0.3s ease both;
+
+  &--success { border-left-color: $color-success; }
+  &--error   { border-left-color: $color-error; }
+  &--warning { border-left-color: $color-warning; }
+
+  p      { font-size: $font-size-sm; color: $color-text-primary; flex: 1; line-height: 1.4; margin: 0; }
+  button { background: transparent; border: none; color: $color-text-muted; cursor: pointer; font-size: 14px; }
+}
+
+// ── Responsive ─────────────────────────────────────────────────────────────
+@include respond-to('md') {
+  .cash-page__header { flex-direction: column; align-items: stretch; }
+
+  .table-wrapper { background: transparent; border: none; box-shadow: none; padding: 0; overflow-x: visible; }
+
+  .data-table {
+    min-width: unset;
+    display: block;
+
+    thead { display: none; }
+    tbody { display: flex; flex-direction: column; gap: $spacing-md; }
+
+    tr {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: $spacing-sm $spacing-md;
+      background: $color-bg-surface;
+      border: 1px solid $color-border;
+      border-radius: $radius-lg;
+      padding: $spacing-md;
+      box-shadow: $shadow-sm;
+    }
+
+    td {
+      display: flex; flex-direction: column; gap: 4px;
+      border-bottom: none; padding: 0; font-size: $font-size-sm;
+
+      &::before {
+        content: attr(data-label);
+        font-size: 11px; font-weight: 600;
+        color: $color-primary;
+        text-transform: uppercase; letter-spacing: 0.5px;
+      }
+    }
+  }
+
+  .cash-toast { bottom: $spacing-md; right: $spacing-md; left: $spacing-md; max-width: unset; }
+}
+
+@include respond-to('sm') {
+  .data-table tr { grid-template-columns: 1fr; }
+  .modal-box { max-width: 100%; }
+  .form-grid { grid-template-columns: 1fr; }
+  .close-summary { grid-template-columns: 1fr; }
+  .cash-actions { grid-template-columns: 1fr 1fr; }
+}
+
+// ── Animations ─────────────────────────────────────────────────────────────
+@keyframes fadeInUp     { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes slideInRight { from { opacity: 0; transform: translateX(40px); } to { opacity: 1; transform: translateX(0); } }
+@keyframes spin         { to { transform: rotate(360deg); } }

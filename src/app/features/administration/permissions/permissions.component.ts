@@ -58,6 +58,15 @@ export class PermissionsComponent implements OnInit {
   moduleAssigned      = signal<RolePermission[]>([]);
   loadingModAssigned  = signal(false);
 
+  filteredAssigned = computed(() => {
+    const roleId = this.selectedRoleId();
+    const modId  = this.selectedModId();
+    return this.moduleAssigned().filter(rp =>
+      (!roleId || rp.role_id === roleId) &&
+      (!modId  || rp.module_id === modId)
+    );
+  });
+
   assignedPermIds   = computed(() => new Set(this.assigned().map(a => a.permission_id)));
   allChecked        = computed(() => this.permissions().length > 0 && this.permissions().every(p => this.checkedIds().has(p.id)));
 

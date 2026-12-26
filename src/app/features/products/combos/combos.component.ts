@@ -2,7 +2,7 @@ import { Component, inject, signal, computed, OnInit, OnDestroy } from '@angular
 import { FormBuilder, ReactiveFormsModule, Validators, FormArray, FormGroup } from '@angular/forms';
 import { FormsModule } from '@angular/forms';
 import { Subject, Subscription, forkJoin, of } from 'rxjs';
-import { debounceTime, distinctUntilChanged, switchMap } from 'rxjs/operators';
+import { debounceTime, distinctUntilChanged, switchMap, catchError } from 'rxjs/operators';
 import { ComboService } from '../../../core/services/combo.service';
 import { ProductService, ActiveProduct } from '../../../core/services/product.service';
 import { Combo } from '../../../core/models/combo.model';
@@ -37,6 +37,12 @@ export class CombosComponent implements OnInit, OnDestroy {
 
   toast = signal<{ message: string; type: 'success' | 'error' } | null>(null);
   private toastTimer: any;
+
+  selectedFile   = signal<File | null>(null);
+  fileError      = signal<string | null>(null);
+  importing      = signal(false);
+  importResult   = signal<any | null>(null);
+  downloading    = signal(false);
 
   pages = computed(() => {
     const last = this.lastPage(), current = this.currentPage(), delta = 2;
@@ -73,7 +79,7 @@ export class CombosComponent implements OnInit, OnDestroy {
     this.comboService.search(this.filterText() || undefined, page).pipe(
       switchMap(res => {
         if (!res.data?.length) return of({ res, details: [] as Combo[] });
-        return forkJoin(res.data.map(c => this.comboService.getById(c.id))).pipe(
+        return forkJoin(res.data.map(c => this.comboService.getById(c.id).pipe(catchError(() => of(c))))).pipe(
           switchMap(details => of({ res, details }))
         );
       })
@@ -202,4 +208,63 @@ export class CombosComponent implements OnInit, OnDestroy {
   }
 
   closeToast(): void { clearTimeout(this.toastTimer); this.toast.set(null); }
+
+  private validateFile(file: File): string | null {
+    const allowed = ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'application/vnd.ms-excel', 'text/csv'];
+    const validExt = file.name.endsWith('.xlsx') || file.name.endsWith('.xls') || file.name.endsWith('.csv');
+    if (!allowed.includes(file.type) && !validExt) return 'Solo se permiten archivos .xlsx, .xls o .csv';
+    if (file.size > 5 * 1024 * 1024) return 'El archivo no debe superar 5MB';
+    return null;
+  }
+
+  onFileSelected(event: Event): void {
+    const file = (event.target as HTMLInputElement).files?.[0];
+    if (!file) return;
+    const err = this.validateFile(file);
+    this.fileError.set(err);
+    this.selectedFile.set(err ? null : file);
+    this.importResult.set(null);
+  }
+
+  clearFile(): void {
+    this.selectedFile.set(null);
+    this.fileError.set(null);
+    this.importResult.set(null);
+    const el = document.getElementById('combo-file-input') as HTMLInputElement;
+    if (el) el.value = '';
+  }
+
+  submitImport(): void {
+    const file = this.selectedFile();
+    if (!file) return;
+    this.importing.set(true);
+    this.comboService.bulkImport(file).subscribe({
+      next: result => {
+        this.importResult.set(result);
+        this.importing.set(false);
+        if (result.errors_count === 0) this.clearFile();
+        if (result.created > 0) this.search(1);
+        const msg = `${result.created} creados${ result.errors_count ? `, ${result.errors_count} con errores` : '' }`;
+        this.showToast(msg, result.errors_count > 0 ? 'error' : 'success');
+      },
+      error: err => {
+        this.importing.set(false);
+        this.showToast(err?.error?.message ?? 'Error al importar', 'error');
+      },
+    });
+  }
+
+  downloadTemplate(): void {
+    this.downloading.set(true);
+    this.comboService.downloadTemplate().subscribe({
+      next: blob => {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = 'plantilla_combos.xlsx'; a.click();
+        URL.revokeObjectURL(url);
+        this.downloading.set(false);
+      },
+      error: () => { this.downloading.set(false); this.showToast('Error al descargar plantilla', 'error'); },
+    });
+  }
 }

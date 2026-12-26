@@ -205,6 +205,46 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./features/products/product-form/product-form.component').then(m => m.ProductFormComponent),
       },
+      {
+        path: 'sales/tables',
+        loadComponent: () =>
+          import('./features/sales/tables/tables.component').then(m => m.TablesComponent),
+      },
+      {
+        path: 'sales/orders',
+        loadComponent: () =>
+          import('./features/sales/orders/orders.component').then(m => m.OrdersComponent),
+      },
+      {
+        path: 'sales/discounts',
+        loadComponent: () =>
+          import('./features/sales/discounts/discounts.component').then(m => m.DiscountsComponent),
+      },
+      {
+        path: 'staff',
+        loadComponent: () =>
+          import('./features/staff/staff.component').then(m => m.StaffComponent),
+      },
+      {
+        path: 'sales/payments',
+        loadComponent: () =>
+          import('./features/sales/payments/payments.component').then(m => m.PaymentsComponent),
+      },
+      {
+        path: 'sales/tips',
+        loadComponent: () =>
+          import('./features/sales/tips/tips.component').then(m => m.TipsComponent),
+      },
+      {
+        path: 'cash',
+        loadComponent: () =>
+          import('./features/cash/cash.component').then(m => m.CashComponent),
+      },
+      {
+        path: 'kitchen',
+        loadComponent: () =>
+          import('./features/kitchen/kitchen.component').then(m => m.KitchenComponent),
+      },
     ],
   },
   { path: '**', redirectTo: 'auth/login' },

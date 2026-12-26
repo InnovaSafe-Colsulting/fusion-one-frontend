@@ -1,0 +1,139 @@
+<div class="tab-section">
+  <div class="tab-section__header">
+    <div>
+      <h2 class="tab-section__title">Turnos</h2>
+      <p class="tab-section__subtitle">Turnos asignados al personal</p>
+    </div>
+    <button class="btn btn--primary" (click)="openCreate()" [disabled]="!canCreate()" [title]="!canCreate() ? 'Crea al menos un empleado primero' : ''">
+      + Nuevo turno
+    </button>
+  </div>
+
+  @if (loading()) {
+    <div class="loading"><span class="loading__spinner"></span><p>Cargando...</p></div>
+  } @else if (shifts().length === 0) {
+    <div class="empty"><span class="empty__icon">🕐</span><p>No hay turnos registrados</p></div>
+  } @else {
+    <div class="table-wrapper">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Empleado</th>
+            <th>Horario</th>
+            <th>Inicia</th>
+            <th>Finaliza</th>
+            <th>Estado</th>
+            <th>Opciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (shift of shifts(); track shift.id) {
+            <tr>
+              <td data-label="Empleado">{{ shift.employee ? shift.employee.first_name + ' ' + shift.employee.last_name : employeeName(shift.employee_id) }}</td>
+              <td data-label="Horario">{{ shift.schedule?.name ?? '—' }}</td>
+              <td data-label="Inicia">{{ formatDateTime(shift.starts_at) }}</td>
+              <td data-label="Finaliza">{{ formatDateTime(shift.ends_at) }}</td>
+              <td data-label="Estado">
+                <span class="badge-btn" [class]="statusClass(shift.status)">{{ statusLabel(shift.status) }}</span>
+              </td>
+              <td data-label="Opciones">
+                <div class="actions">
+                  <button class="btn btn--ghost btn--sm" (click)="openEdit(shift)" title="Editar">✏️</button>
+                  <button class="btn btn--danger btn--sm" (click)="confirmDelete(shift)" title="Eliminar">🗑️</button>
+                </div>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</div>
+
+@if (showModal()) {
+  <div class="modal-backdrop" (click)="closeModal()">
+    <div class="modal-box" (click)="$event.stopPropagation()">
+      <div class="modal-box__header">
+        <h3 class="modal-box__title">{{ editingId() ? 'Editar turno' : 'Nuevo turno' }}</h3>
+        <button class="modal-box__close" (click)="closeModal()">✕</button>
+      </div>
+      <form [formGroup]="form" (ngSubmit)="save()" class="modal-form">
+        <div class="form-grid">
+          <div class="field-group field-group--full">
+            <label class="field-group__label">Empleado <span class="required">*</span></label>
+            <select class="field-group__input" formControlName="employee_id">
+              <option [ngValue]="null">Seleccionar...</option>
+              @for (emp of employees(); track emp.id) {
+                <option [value]="emp.id">{{ emp.first_name }} {{ emp.last_name }}</option>
+              }
+            </select>
+            @if (fieldError('employee_id')) { <span class="field-error">{{ fieldError('employee_id') }}</span> }
+          </div>
+          <div class="field-group field-group--full">
+            <label class="field-group__label">Horario del sitio <span class="required">*</span></label>
+            <select class="field-group__input" formControlName="schedule_id" (change)="validateTimeRange()">
+              <option [ngValue]="null">Seleccionar...</option>
+              @for (sch of schedules(); track sch.id) {
+                <option [value]="sch.id">{{ sch.name }} ({{ sch.start_time.slice(0,5) }} – {{ sch.end_time.slice(0,5) }})</option>
+              }
+            </select>
+            @if (fieldError('schedule_id')) { <span class="field-error">{{ fieldError('schedule_id') }}</span> }
+          </div>
+          <div class="field-group">
+            <label class="field-group__label">Inicia <span class="required">*</span></label>
+            <input class="field-group__input" type="time" formControlName="starts_at" (change)="validateTimeRange()" />
+            @if (fieldError('starts_at')) { <span class="field-error">{{ fieldError('starts_at') }}</span> }
+          </div>
+          <div class="field-group">
+            <label class="field-group__label">Finaliza <span class="required">*</span></label>
+            <input class="field-group__input" type="time" formControlName="ends_at" (change)="validateTimeRange()" />
+            @if (fieldError('ends_at')) { <span class="field-error">{{ fieldError('ends_at') }}</span> }
+          </div>
+          @if (timeRangeError()) {
+            <div class="field-group field-group--full">
+              <span class="field-error field-error--block">⚠️ {{ timeRangeError() }}</span>
+            </div>
+          }
+          <div class="field-group">
+            <label class="field-group__label">Estado</label>
+            <select class="field-group__input" formControlName="status">
+              @for (opt of statusOptions; track opt.value) {
+                <option [value]="opt.value">{{ opt.label }}</option>
+              }
+            </select>
+          </div>
+        </div>
+        <div class="modal-box__actions">
+          <button type="button" class="btn btn--ghost" (click)="closeModal()">Cancelar</button>
+          <button type="submit" class="btn btn--primary" [disabled]="!canSave() || saving()">
+            @if (saving()) { <span class="btn-spinner"></span> } @else { Guardar }
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}
+
+@if (toDelete()) {
+  <div class="modal-backdrop" (click)="cancelDelete()">
+    <div class="modal-box modal-box--sm" (click)="$event.stopPropagation()">
+      <div class="modal-box__header">
+        <h3 class="modal-box__title">Eliminar turno</h3>
+        <button class="modal-box__close" (click)="cancelDelete()">✕</button>
+      </div>
+      <p class="confirm-text">¿Eliminar este turno? Esta acción no se puede deshacer.</p>
+      <div class="modal-box__actions">
+        <button class="btn btn--ghost" (click)="cancelDelete()">Cancelar</button>
+        <button class="btn btn--danger" (click)="doDelete()">Eliminar</button>
+      </div>
+    </div>
+  </div>
+}
+
+@if (toast()) {
+  <div class="staff-toast" [class.staff-toast--error]="toast()!.type === 'error'">
+    <span>{{ toast()!.type === 'success' ? '✅' : '❌' }}</span>
+    <p>{{ toast()!.message }}</p>
+    <button (click)="toast.set(null)">✕</button>
+  </div>
+}

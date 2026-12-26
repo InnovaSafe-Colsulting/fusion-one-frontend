@@ -1,0 +1,354 @@
+<div class="tables-page">
+
+  <!-- Header -->
+  <div class="tables-page__header">
+    <div>
+      <h1 class="tables-page__title">Mesas</h1>
+      <p class="tables-page__subtitle">Gestión del salón en tiempo real</p>
+    </div>
+    <button class="btn btn--primary" (click)="openCreate()">＋ Nueva mesa</button>
+  </div>
+
+  <!-- Filters -->
+  <div class="tables-filters">
+    <button class="area-chip" [class.area-chip--active]="filterArea() === ''"
+      (click)="filterArea.set(''); onAreaChange()">Todas</button>
+    @for (area of areas(); track area) {
+      <button class="area-chip" [class.area-chip--active]="filterArea() === area"
+        (click)="filterArea.set(area); onAreaChange()">{{ area }}</button>
+    }
+  </div>
+
+  <!-- Summary bar -->
+  <div class="tables-summary">
+    <div class="summary-chip summary-chip--available">
+      <span class="summary-chip__dot"></span>
+      {{ filteredTables() | tableCount:'available' }} Disponibles
+    </div>
+    <div class="summary-chip summary-chip--occupied">
+      <span class="summary-chip__dot"></span>
+      {{ filteredTables() | tableCount:'occupied' }} Ocupadas
+    </div>
+    <div class="summary-chip summary-chip--reserved">
+      <span class="summary-chip__dot"></span>
+      {{ filteredTables() | tableCount:'reserved' }} Reservadas
+    </div>
+    <div class="summary-chip summary-chip--maintenance">
+      <span class="summary-chip__dot"></span>
+      {{ filteredTables() | tableCount:'maintenance' }} Mantenimiento
+    </div>
+  </div>
+
+  @if (loading()) {
+    <div class="loading"><span class="loading__spinner"></span><p>Cargando mesas...</p></div>
+  } @else if (filteredTables().length === 0) {
+    <div class="empty"><span class="empty__icon">🪑</span><p>No hay mesas para esta área</p></div>
+  } @else {
+    <div class="tables-grid">
+      @for (table of filteredTables(); track table.id) {
+        @let st = statusOf(table.id);
+        <div class="table-card" [class]="'table-card--' + table.status"
+          [class.table-card--alert]="st && (st.elapsed_minutes ?? 0) > 60">
+
+          <!-- Card header -->
+          <div class="table-card__header">
+            <span class="table-card__name">{{ table.name }}</span>
+            <span class="status-badge" [class]="statusBadge(table.status).cls">
+              {{ statusBadge(table.status).label }}
+            </span>
+          </div>
+
+          <!-- Area + capacity -->
+          <div class="table-card__meta">
+            @if (table.area) { <span class="meta-tag">📍 {{ table.area }}</span> }
+            <span class="meta-tag">👥 {{ table.capacity }} personas</span>
+          </div>
+
+          <!-- Occupied details -->
+          @if (table.status === 'occupied' && st) {
+            <div class="table-card__status-detail">
+              @if (st.waiter) { <div class="detail-row"><span class="detail-label">Mesero</span><span>{{ st.waiter }}</span></div> }
+              @if (st.guests) { <div class="detail-row"><span class="detail-label">Comensales</span><span>{{ st.guests }}</span></div> }
+              <div class="detail-row">
+                <span class="detail-label">Tiempo</span>
+                <span [class.time--warning]="(st.elapsed_minutes ?? 0) > 60">{{ formatElapsed(st.elapsed_minutes) }}</span>
+              </div>
+              <div class="detail-row"><span class="detail-label">Total</span><span class="total-amount">{{ formatCurrency(st.total) }}</span></div>
+            </div>
+          }
+
+          <!-- Actions -->
+          <div class="table-card__actions">
+            @if (table.status === 'available') {
+              <button class="action-btn action-btn--primary" (click)="openOrderModal(table)">Abrir orden</button>
+            }
+            @if (table.status === 'occupied' || table.status === 'reserved') {
+              <button class="action-btn action-btn--primary" (click)="viewOrder(table)">Ver orden</button>
+              <button class="action-btn action-btn--ghost"  (click)="openTransfer(table)">Transferir</button>
+              <button class="action-btn action-btn--ghost"  (click)="openMerge(table)">Unir</button>
+            }
+            <div class="action-btn-group">
+              <button class="action-btn action-btn--icon" (click)="openEdit(table)" title="Editar">✏️</button>
+              <button class="action-btn action-btn--icon action-btn--danger" (click)="confirmDelete(table)" title="Eliminar">🗑️</button>
+            </div>
+          </div>
+        </div>
+      }
+    </div>
+  }
+
+</div>
+
+<!-- ═══ Modal: Crear / Editar mesa ═══ -->
+@if (modalMode() === 'create' || modalMode() === 'edit') {
+  <div class="modal-backdrop" (click)="closeModal()">
+    <div class="modal-box modal-box--md" (click)="$event.stopPropagation()">
+      <div class="modal-box__header">
+        <h3 class="modal-box__title">{{ modalMode() === 'edit' ? 'Editar mesa' : 'Nueva mesa' }}</h3>
+        <button class="modal-box__close" (click)="closeModal()">✕</button>
+      </div>
+      <form [formGroup]="tableForm" (ngSubmit)="saveTable()" class="modal-form">
+        <div class="form-row">
+          <div class="field-group">
+            <label class="field-group__label">Nombre <span class="required">*</span></label>
+            <input class="field-group__input" [class.field-group__input--error]="fieldError('name')"
+              type="text" placeholder="Ej: Mesa 1" formControlName="name" maxlength="50" />
+            @if (fieldError('name')) { <span class="field-error">{{ fieldError('name') }}</span> }
+          </div>
+          <div class="field-group">
+            <label class="field-group__label">Área</label>
+            <input class="field-group__input" type="text" placeholder="Ej: Terraza" formControlName="area" />
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="field-group">
+            <label class="field-group__label">Capacidad <span class="required">*</span></label>
+            <input class="field-group__input" [class.field-group__input--error]="fieldError('capacity')"
+              type="number" min="1" formControlName="capacity" />
+            @if (fieldError('capacity')) { <span class="field-error">{{ fieldError('capacity') }}</span> }
+          </div>
+          <div class="field-group">
+            <label class="field-group__label">Estado</label>
+            <select class="field-group__input" formControlName="status">
+              @for (opt of statusOptions; track opt.value) {
+                <option [value]="opt.value">{{ opt.label }}</option>
+              }
+            </select>
+          </div>
+        </div>
+        <div class="modal-box__actions">
+          <button type="button" class="btn btn--ghost" (click)="closeModal()">Cancelar</button>
+          <button type="submit" class="btn btn--primary" [disabled]="saving() || tableForm.invalid">
+            @if (saving()) { <span class="btn-spinner"></span> } @else { Guardar }
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}
+
+<!-- ═══ Modal: Abrir orden ═══ -->
+@if (modalMode() === 'open-order') {
+  <div class="modal-backdrop" (click)="closeModal()">
+    <div class="modal-box modal-box--sm" (click)="$event.stopPropagation()">
+      <div class="modal-box__header">
+        <h3 class="modal-box__title">Abrir orden — {{ activeTable()?.name }}</h3>
+        <button class="modal-box__close" (click)="closeModal()">✕</button>
+      </div>
+      <form [formGroup]="guestsForm" (ngSubmit)="confirmOpenOrder()" class="modal-form">
+        <div class="field-group">
+          <label class="field-group__label">Número de comensales <span class="required">*</span></label>
+          <input class="field-group__input" type="number" min="1" formControlName="guests" />
+        </div>
+        <div class="modal-box__actions">
+          <button type="button" class="btn btn--ghost" (click)="closeModal()">Cancelar</button>
+          <button type="submit" class="btn btn--primary" [disabled]="saving() || guestsForm.invalid">
+            @if (saving()) { <span class="btn-spinner"></span> } @else { Abrir }
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}
+
+<!-- ═══ Modal: Ver orden activa ═══ -->
+@if (modalMode() === 'active-order') {
+  <div class="modal-backdrop" (click)="closeModal()">
+    <div class="modal-box modal-box--lg" (click)="$event.stopPropagation()">
+      <div class="modal-box__header">
+        <h3 class="modal-box__title">Orden activa — {{ activeTable()?.name }}</h3>
+        <button class="modal-box__close" (click)="closeModal()">✕</button>
+      </div>
+
+      @if (!activeOrder()) {
+        <div class="loading"><span class="loading__spinner"></span></div>
+      } @else {
+        <!-- Alerts -->
+        @if (activeOrder()!.alerts?.length) {
+          <div class="order-alerts">
+            @for (alert of activeOrder()!.alerts; track alert.type) {
+              <div class="order-alert">
+                <span>{{ alertIcon(alert.type) }}</span>
+                <span>{{ alert.message }}</span>
+              </div>
+            }
+          </div>
+        }
+
+        <!-- Items -->
+        <div class="order-items">
+          @if (!activeOrder()!.items?.length) {
+            <div class="order-empty">🍽️ Sin productos en el pedido</div>
+          } @else {
+            @for (item of activeOrder()!.items; track item.id) {
+              <div class="order-item">
+                <span class="order-item__name">{{ getProductName(item.product_id) }}</span>
+                <span class="order-item__qty">x{{ +item.quantity }}</span>
+                <span class="order-item__price">{{ formatCurrency(+item.subtotal) }}</span>
+              </div>
+            }
+          }
+        </div>
+
+        <!-- Add item form -->
+        @if (!showAddItem()) {
+          <button class="btn btn--ghost btn--add" (click)="showAddItem.set(true)">＋ Agregar producto</button>
+        } @else {
+          <div class="add-item-form">
+            <div class="form-row">
+              <div class="field-group">
+                <label class="field-group__label">Producto <span class="required">*</span></label>
+                <select class="field-group__input"
+                  [ngModel]="selectedProduct()?.id ?? ''"
+                  (ngModelChange)="onProductSelect($event)">
+                  <option value="">Seleccionar producto...</option>
+                  @for (p of products(); track p.id) {
+                    <option [value]="p.id">{{ p.name }}</option>
+                  }
+                </select>
+                @if (selectedProduct()) {
+                  <span class="field-hint">Precio: {{ formatCurrency(selectedProduct()!.price) }}</span>
+                }
+              </div>
+              <div class="field-group">
+                <label class="field-group__label">Cantidad <span class="required">*</span></label>
+                <input class="field-group__input" type="number" min="1"
+                  [ngModel]="itemQuantity()" (ngModelChange)="itemQuantity.set(+$event)" />
+              </div>
+            </div>
+            <div class="field-group">
+              <label class="field-group__label">Notas</label>
+              <input class="field-group__input" type="text" placeholder="Ej: Sin cebolla"
+                [ngModel]="itemNotes()" (ngModelChange)="itemNotes.set($event)" />
+            </div>
+            <div class="add-item-form__actions">
+              <button class="btn btn--ghost" (click)="showAddItem.set(false); resetItemForm()">Cancelar</button>
+              <button class="btn btn--primary" [disabled]="addingItem() || !selectedProduct() || itemQuantity() < 1" (click)="addItem()">
+                @if (addingItem()) { <span class="btn-spinner"></span> } @else { Agregar }
+              </button>
+            </div>
+          </div>
+        }
+
+        <!-- Total -->
+        <div class="order-total">
+          <span>Total</span>
+          <span class="order-total__amount">{{ formatCurrency(activeOrder()!.total) }}</span>
+        </div>
+
+        <div class="modal-box__actions">
+          <button class="btn btn--ghost" (click)="closeModal()">Cerrar</button>
+          <button class="btn btn--danger" [disabled]="saving()" (click)="closeOrder()">
+            @if (saving()) { <span class="btn-spinner"></span> } @else { Cerrar y cobrar }
+          </button>
+        </div>
+      }
+    </div>
+  </div>
+}
+
+<!-- ═══ Modal: Transferir ═══ -->
+@if (modalMode() === 'transfer') {
+  <div class="modal-backdrop" (click)="closeModal()">
+    <div class="modal-box modal-box--sm" (click)="$event.stopPropagation()">
+      <div class="modal-box__header">
+        <h3 class="modal-box__title">Transferir — {{ activeTable()?.name }}</h3>
+        <button class="modal-box__close" (click)="closeModal()">✕</button>
+      </div>
+      <div class="modal-form">
+        <div class="field-group">
+          <label class="field-group__label">Mesa destino (disponible)</label>
+          <select class="field-group__input"
+            [ngModel]="targetTableId()" (ngModelChange)="targetTableId.set($event ? +$event : null)">
+            <option [ngValue]="null">Seleccionar...</option>
+            @for (t of availableTargets(); track t.id) {
+              <option [ngValue]="t.id">{{ t.name }}{{ t.area ? ' — ' + t.area : '' }}</option>
+            }
+          </select>
+        </div>
+        <div class="modal-box__actions">
+          <button class="btn btn--ghost" (click)="closeModal()">Cancelar</button>
+          <button class="btn btn--primary" [disabled]="saving() || !targetTableId()" (click)="confirmTransfer()">
+            @if (saving()) { <span class="btn-spinner"></span> } @else { Transferir }
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- ═══ Modal: Unir mesas ═══ -->
+@if (modalMode() === 'merge') {
+  <div class="modal-backdrop" (click)="closeModal()">
+    <div class="modal-box modal-box--sm" (click)="$event.stopPropagation()">
+      <div class="modal-box__header">
+        <h3 class="modal-box__title">Unir a — {{ activeTable()?.name }}</h3>
+        <button class="modal-box__close" (click)="closeModal()">✕</button>
+      </div>
+      <div class="modal-form">
+        <div class="field-group">
+          <label class="field-group__label">Mesa destino (disponible)</label>
+          <select class="field-group__input"
+            [ngModel]="sourceTableId()" (ngModelChange)="sourceTableId.set($event ? +$event : null)">
+            <option [ngValue]="null">Seleccionar...</option>
+            @for (t of availableTargets(); track t.id) {
+              <option [ngValue]="t.id">{{ t.name }}{{ t.area ? ' — ' + t.area : '' }}</option>
+            }
+          </select>
+        </div>
+        <p class="field-hint">Los items de la mesa origen se unificarán a la mesa complementaria seleccionada y la orden origen se unirá con la orden de la mesa destino complementaria.</p>
+        <div class="modal-box__actions">
+          <button class="btn btn--ghost" (click)="closeModal()">Cancelar</button>
+          <button class="btn btn--primary" [disabled]="saving() || !sourceTableId()" (click)="confirmMerge()">
+            @if (saving()) { <span class="btn-spinner"></span> } @else { Unir }
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- ═══ Modal: Eliminar ═══ -->
+@if (toDelete()) {
+  <div class="modal-backdrop" (click)="cancelDelete()">
+    <div class="modal-box modal-box--sm modal-box--centered" (click)="$event.stopPropagation()">
+      <p class="modal-box__icon">🗑️</p>
+      <h3 class="modal-box__title">¿Eliminar mesa?</h3>
+      <p class="modal-box__message">¿Estás seguro de eliminar <strong>{{ toDelete()!.name }}</strong>? Esta acción no se puede deshacer.</p>
+      <div class="modal-box__actions modal-box__actions--center">
+        <button class="btn btn--ghost" (click)="cancelDelete()">No, cancelar</button>
+        <button class="btn btn--danger" (click)="doDelete()">Sí, eliminar</button>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- Toast -->
+@if (toast()) {
+  <div class="tables-toast" [class.tables-toast--error]="toast()!.type === 'error'">
+    <span class="tables-toast__icon">{{ toast()!.type === 'success' ? '✅' : '❌' }}</span>
+    <p class="tables-toast__msg">{{ toast()!.message }}</p>
+    <button class="tables-toast__close" (click)="closeToast()">✕</button>
+    <span class="tables-toast__bar"></span>
+  </div>
+}

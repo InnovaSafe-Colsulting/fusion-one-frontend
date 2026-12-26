@@ -15,9 +15,9 @@ export interface VerifyMfaRequest {
 
 export interface AuthResponse {
   accessToken: string;
-  tenantId: string;
+  tenantId: string | number;
   user: {
-    id: string;
+    id: number;
     name: string;
     email: string;
     role: string;

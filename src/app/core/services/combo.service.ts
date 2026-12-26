@@ -38,4 +38,14 @@ export class ComboService {
   delete(id: number): Observable<void> {
     return this.api.delete<void>(`combos/${id}`);
   }
+
+  downloadTemplate(): Observable<Blob> {
+    return this.api.getBlob('combos/template');
+  }
+
+  bulkImport(file: File): Observable<any> {
+    const form = new FormData();
+    form.append('file', file);
+    return this.api.postForm<any>('combos/import', form);
+  }
 }

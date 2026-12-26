@@ -12,6 +12,8 @@ export interface Promotion {
   description?: string;
   type: PromotionType;
   value: string | number;
+  max_amount?: number | null;
+  min_order_total?: number | null;
   starts_at: string;
   ends_at: string;
   is_active: boolean;

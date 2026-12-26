@@ -38,21 +38,13 @@
               </div>
 
               <div class="field-group">
-                <label class="field-group__label">Código <span class="required">*</span></label>
-                <input class="field-group__input" [class.field-group__input--error]="fieldError('code')"
-                  formControlName="code" type="text" placeholder="Ej: NEQUI" />
-                @if (fieldError('code')) { <span class="field-error">{{ fieldError('code') }}</span> }
+                <label class="field-group__label">Valor</label>
+                <input class="field-group__input" formControlName="value" type="text" placeholder="Ej: 3001234567" />
               </div>
 
-              <div class="field-group">
-                <label class="field-group__label">Tipo <span class="required">*</span></label>
-                <select class="field-group__input" [class.field-group__input--error]="fieldError('type')" formControlName="type">
-                  <option value="">Seleccionar tipo</option>
-                  @for (t of types(); track t.value) {
-                    <option [value]="t.value">{{ t.label }}</option>
-                  }
-                </select>
-                @if (fieldError('type')) { <span class="field-error">{{ fieldError('type') }}</span> }
+              <div class="field-group field-group--full">
+                <label class="field-group__label">Descripción</label>
+                <input class="field-group__input" formControlName="description" type="text" placeholder="Descripción del método de pago" />
               </div>
 
               <div class="field-group">
@@ -67,11 +59,31 @@
               </div>
 
             </div>
+
+            <!-- Sección configuración -->
+            @if (configRows().length > 0) {
+              <div class="config-section">
+                <h4 class="config-section__title">Configuración</h4>
+                @for (row of configRows(); track $index) {
+                  <div class="config-row">
+                    <input class="field-group__input" type="text" placeholder="Campo"
+                      [value]="row.key" (input)="updateConfigRow($index, 'key', $any($event.target).value)" />
+                    <input class="field-group__input" type="text" placeholder="Valor"
+                      [value]="row.value" (input)="updateConfigRow($index, 'value', $any($event.target).value)" />
+                    <button type="button" class="btn-remove-row" (click)="removeFormConfigRow($index)" title="Eliminar">✕</button>
+                  </div>
+                }
+              </div>
+            }
+
             <div class="form-footer">
-              <button type="button" class="btn btn--ghost" (click)="closeForm()">Cancelar</button>
-              <button type="submit" class="btn btn--primary" [disabled]="saving() || form.invalid">
-                @if (saving()) { <span class="btn-spinner"></span> } @else { Guardar }
-              </button>
+              <button type="button" class="btn btn--ghost btn--sm" (click)="addFormConfigRow()">+ Configuración</button>
+              <div class="form-footer__right">
+                <button type="button" class="btn btn--ghost" (click)="closeForm()">Cancelar</button>
+                <button type="submit" class="btn btn--primary" [disabled]="saving() || form.invalid">
+                  @if (saving()) { <span class="btn-spinner"></span> } @else { Guardar }
+                </button>
+              </div>
             </div>
           </form>
         </div>
@@ -92,8 +104,9 @@
             <thead>
               <tr>
                 <th>Nombre</th>
-                <th>Código</th>
-                <th>Tipo</th>
+                <th>Valor</th>
+                <th>Descripción</th>
+                <th>Configuración</th>
                 <th>Estado</th>
                 <th>Opciones</th>
               </tr>
@@ -102,8 +115,19 @@
               @for (m of methods(); track m.id) {
                 <tr>
                   <td data-label="Nombre">{{ m.name }}</td>
-                  <td data-label="Código"><span class="badge">{{ m.code }}</span></td>
-                  <td data-label="Tipo"><span class="badge badge--type">{{ typeLabel(m.type) }}</span></td>
+                  <td data-label="Valor">{{ m.value }}</td>
+                  <td data-label="Descripción">{{ m.description || '—' }}</td>
+                  <td data-label="Configuración">
+                    @if (m.configuration && objectKeys(m.configuration).length) {
+                      <ul class="config-list">
+                        @for (key of objectKeys(m.configuration); track key) {
+                          <li><span class="config-list__key">{{ key }}:</span> {{ m.configuration[key] }}</li>
+                        }
+                      </ul>
+                    } @else {
+                      <span class="text-muted">—</span>
+                    }
+                  </td>
                   <td data-label="Estado">
                     <button class="toggle" [class.toggle--on]="m.is_active" (click)="toggleStatus(m)"
                       [attr.aria-label]="m.is_active ? 'Desactivar' : 'Activar'">
@@ -181,106 +205,77 @@
     <div class="modal-backdrop" (click)="closeConfigModal()">
       <div class="modal-box modal-box--wide" (click)="$event.stopPropagation()">
         <h3 class="modal-box__title">⚙️ {{ configMethod()!.name }}</h3>
-        <p class="modal-box__subtitle">Datos de cara al cliente para realizar el pago</p>
+        <p class="modal-box__subtitle">Consulta y gestiona los campos del método de pago</p>
 
-        @if (!configMethod()!.configs?.length) {
-          <div class="config-fields">
-            <p class="config-hint">Agrega los datos que el cliente necesita para realizar el pago.</p>
+        <div class="config-fields">
 
-            @if (configMethod()!.type === 'credit') {
-              <!-- Credit: single platform selector -->
-              <div class="field-group">
-                <label class="field-group__label">Plataforma de pago <span class="required">*</span></label>
-                <select class="field-group__input" (change)="selectCreditPlatform(0, $any($event.target).value)">
-                  <option value="">Seleccionar plataforma</option>
-                  @for (p of CREDIT_PLATFORMS; track p.name) {
-                    <option [value]="p.name">{{ p.name }}</option>
-                  }
-                </select>
-              </div>
-              <div class="field-group">
-                <label class="field-group__label">Link de pago <span class="required">*</span></label>
-                <input class="field-group__input" type="url"
-                  [value]="newConfigRows()[1]?.value ?? ''"
-                  placeholder="https://..."
-                  (input)="updateNewRow(1, 'value', $any($event.target).value)" />
-                <span class="field-hint">Puedes personalizar el link generado automáticamente</span>
-              </div>
+          <!-- Consulta de campo -->
+          <div class="field-group">
+            <label class="field-group__label">Campo</label>
+            <select class="field-group__input" [value]="selectedField()" (change)="onFieldSelect($any($event.target).value)">
+              <option value="">Seleccionar campo...</option>
+              @for (opt of FIELD_OPTIONS; track opt.value) {
+                <option [value]="opt.value">{{ opt.label }}</option>
+              }
+            </select>
+          </div>
+
+          <div class="field-group">
+            <label class="field-group__label">Valor</label>
+            @if (loadingField()) {
+              <span class="field-value-display"><span class="btn-spinner"></span></span>
+            } @else if (fieldValue() !== null) {
+              <span class="field-value-display">{{ fieldValue() }}</span>
             } @else {
+              <span class="field-value-display field-value-display--empty">Selecciona un campo para ver su valor</span>
+            }
+          </div>
+
+          <!-- Agregar campos extra -->
+          @if (newConfigRows().length > 0) {
+            <div class="config-section">
+              <h4 class="config-section__title">Campos adicionales</h4>
               @for (row of newConfigRows(); track $index) {
                 <div class="config-new-row">
                   <div class="field-group">
                     <label class="field-group__label">Campo</label>
                     <select class="field-group__input"
                       [value]="row.key"
-                      (change)="updateNewRow($index, 'key', $any($event.target).value)">
-                      <option value="">Seleccionar campo</option>
-                      @for (k of keysForType(configMethod()!.type); track k.value) {
-                        <option [value]="k.value">{{ k.label }}</option>
+                      (change)="onExtraFieldSelect($index, $any($event.target).value)">
+                      <option value="">Seleccionar campo...</option>
+                      @for (opt of FIELD_OPTIONS; track opt.value) {
+                        <option [value]="opt.value">{{ opt.label }}</option>
                       }
                     </select>
+                    @if (isDuplicateKey($index)) {
+                      <span class="field-error">Campo duplicado</span>
+                    }
                   </div>
                   <div class="field-group">
                     <label class="field-group__label">Valor</label>
-                    <input class="field-group__input" type="text"
-                      [value]="row.value"
-                      placeholder="Ej: 3001234567"
-                      (input)="updateNewRow($index, 'value', $any($event.target).value)" />
+                    @if (row.loading) {
+                      <span class="field-value-display"><span class="btn-spinner"></span></span>
+                    } @else if (row.value) {
+                      <span class="field-value-display">{{ row.value }}</span>
+                    } @else {
+                      <span class="field-value-display field-value-display--empty">Selecciona un campo</span>
+                    }
                   </div>
-                  @if (newConfigRows().length > 1) {
-                    <button type="button" class="btn-remove-row" (click)="removeConfigRow($index)" title="Eliminar fila">✕</button>
-                  }
+                  <button type="button" class="btn-remove-row" (click)="removeConfigRow($index)" title="Eliminar">✕</button>
                 </div>
               }
-              <button type="button" class="btn btn--ghost btn--sm" (click)="addConfigRow()">+ Agregar campo</button>
-            }
-          </div>
-        } @else {
-          <div class="config-fields">
-            @for (c of configMethod()!.configs!; track c.id) {
-              <div class="field-group">
-                <label class="field-group__label">{{ keyLabel(c.key) }}</label>
-                @if (c.key === 'credit_platform') {
-                  <select class="field-group__input"
-                    [value]="configForms()[c.id]?.value ?? c.value"
-                    (change)="updateConfigPlatform(c.id, $any($event.target).value)">
-                    <option value="">Seleccionar plataforma</option>
-                    @for (p of CREDIT_PLATFORMS; track p.name) {
-                      <option [value]="p.name">{{ p.name }}</option>
-                    }
-                  </select>
-                } @else {
-                  <input class="field-group__input" [type]="c.key === 'payment_link' ? 'url' : 'text'"
-                    [value]="configForms()[c.id]?.value ?? c.value"
-                    [placeholder]="c.key === 'payment_link' ? 'https://...' : 'Ingresa ' + keyLabel(c.key).toLowerCase()"
-                    (input)="updateConfigValue(c.id, $any($event.target).value)" />
-                }
-              </div>
-            }
-          </div>
-
-          <!-- QR -->
-          @if (showQr() && qrDataUrl()) {
-            <div class="qr-section">
-              <img [src]="qrDataUrl()!" alt="QR" class="qr-section__img" />
-              <div class="qr-section__actions">
-                <button class="btn btn--ghost btn--sm" (click)="shareWhatsapp()">📲 WhatsApp</button>
-                <button class="btn btn--ghost btn--sm" (click)="printQr()">🖨️ Imprimir</button>
-              </div>
             </div>
           }
-        }
+
+          <button type="button" class="btn btn--ghost btn--sm" (click)="addConfigRow()">+ Agregar campo</button>
+
+        </div>
 
         <div class="modal-box__actions">
-          <button class="btn btn--ghost" (click)="closeConfigModal()">Cancelar</button>
-          @if (!configMethod()!.configs?.length) {
-            <button class="btn btn--primary" [disabled]="savingConfig()" (click)="saveNewConfigs()">
-              @if (savingConfig()) { <span class="btn-spinner"></span> } @else { Guardar }
-            </button>
-          } @else {
-            <button class="btn btn--ghost" (click)="generateQr()">📷 Generar QR</button>
-            <button class="btn btn--primary" [disabled]="savingConfig()" (click)="saveConfig()">
-              @if (savingConfig()) { <span class="btn-spinner"></span> } @else { Guardar }
+          <button class="btn btn--ghost" (click)="closeConfigModal()">Cerrar</button>
+          @if (newConfigRows().length > 0) {
+            <button class="btn btn--primary" [disabled]="savingConfig() || hasDuplicateKeys()" (click)="saveNewConfigs()">
+              @if (savingConfig()) { <span class="btn-spinner"></span> } @else { Guardar campos }
             </button>
           }
         </div>

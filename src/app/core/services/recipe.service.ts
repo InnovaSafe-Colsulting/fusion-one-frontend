@@ -38,4 +38,14 @@ export class RecipeService {
   delete(id: number): Observable<void> {
     return this.api.delete<void>(`recipes/${id}`);
   }
+
+  downloadTemplate(): Observable<Blob> {
+    return this.api.getBlob('recipes/template');
+  }
+
+  bulkImport(file: File): Observable<any> {
+    const form = new FormData();
+    form.append('file', file);
+    return this.api.postForm<any>('recipes/import', form);
+  }
 }

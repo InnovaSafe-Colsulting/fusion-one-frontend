@@ -1,0 +1,181 @@
+<div class="tab-section">
+
+  <!-- Part 1: Commissions CRUD -->
+  <div class="tab-section__header">
+    <div>
+      <h2 class="tab-section__title">Comisiones</h2>
+      <p class="tab-section__subtitle">Configuración de comisiones por cargo</p>
+    </div>
+    <button class="btn btn--primary" (click)="openCreate()">+ Nueva comisión</button>
+  </div>
+
+  @if (loading()) {
+    <div class="loading"><span class="loading__spinner"></span><p>Cargando...</p></div>
+  } @else if (commissions().length === 0) {
+    <div class="empty"><span class="empty__icon">💰</span><p>No hay comisiones configuradas</p></div>
+  } @else {
+    <div class="table-wrapper">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Cargo</th>
+            <th>Nombre comisión</th>
+            <th>Tipo</th>
+            <th>Valor</th>
+            <th>Estado</th>
+            <th>Opciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (c of commissions(); track c.id) {
+            <tr>
+              <td data-label="Cargo">{{ c.position?.name ?? '—' }}</td>
+              <td data-label="Nombre">{{ c.name }}</td>
+              <td data-label="Tipo">{{ typeLabel(c.type) }}</td>
+              <td data-label="Valor">{{ formatValue(c.type, c.value) }}</td>
+              <td data-label="Estado">
+                <button class="badge-btn" (click)="toggleStatus(c)" [class.badge-btn--active]="c.status === 'active'" [class.badge-btn--inactive]="c.status !== 'active'">
+                  {{ c.status === 'active' ? 'Activo' : 'Inactivo' }}
+                </button>
+              </td>
+              <td data-label="Opciones">
+                <div class="actions">
+                  <button class="btn btn--ghost btn--sm" (click)="openEdit(c)" title="Editar">✏️</button>
+                  <button class="btn btn--danger btn--sm" (click)="confirmDelete(c)" title="Eliminar">🗑️</button>
+                </div>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+
+  <!-- Part 2: Employee Commissions -->
+  <div class="section-divider">
+    <h3 class="section-divider__title">Comisiones por empleado</h3>
+  </div>
+
+  @if (loadingEc()) {
+    <div class="loading"><span class="loading__spinner"></span><p>Cargando...</p></div>
+  } @else if (employeeCommissions().length === 0) {
+    <div class="empty"><span class="empty__icon">📋</span><p>No hay comisiones asignadas</p></div>
+  } @else {
+    <div class="table-wrapper">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Empleado</th>
+            <th>Comisión</th>
+            <th>Factura</th>
+            <th>Monto</th>
+            <th>Estado</th>
+            <th>Pagado</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (ec of employeeCommissions(); track ec.id) {
+            <tr>
+              <td data-label="Empleado">{{ ec.employee?.first_name }} {{ ec.employee?.last_name }}</td>
+              <td data-label="Comisión">{{ ec.commission_rule?.name ?? '—' }}</td>
+              <td data-label="Factura">{{ ec.invoice ? 'POS-' + ec.invoice.invoice_number : '—' }}</td>
+              <td data-label="Monto">{{ formatCurrency(ec.amount) }}</td>
+              <td data-label="Estado">
+                <button class="badge-btn" (click)="toggleEcStatus(ec)"
+                  [class.badge-btn--active]="ec.status === 'paid'"
+                  [class.badge-btn--inactive]="ec.status === 'pending'">
+                  {{ ec.status === 'paid' ? 'Pagado' : 'Pendiente' }}
+                </button>
+              </td>
+              <td data-label="Pagado">{{ formatDate(ec.paid_at) }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+
+</div>
+
+<!-- Modal -->
+@if (showModal()) {
+  <div class="modal-backdrop" (click)="closeModal()">
+    <div class="modal-box" (click)="$event.stopPropagation()">
+      <div class="modal-box__header">
+        <h3 class="modal-box__title">{{ editingId() ? 'Editar comisión' : 'Nueva comisión' }}</h3>
+        <button class="modal-box__close" (click)="closeModal()">✕</button>
+      </div>
+      <form [formGroup]="form" (ngSubmit)="save()" class="modal-form">
+        <div class="form-grid">
+          <div class="field-group">
+            <label class="field-group__label">Cargo</label>
+            <select class="field-group__input" formControlName="position_id">
+              <option [value]="null">Sin cargo</option>
+              @for (p of positions(); track p.id) {
+                <option [value]="p.id">{{ p.name }}</option>
+              }
+            </select>
+            @if (fieldError('position_id')) { <span class="field-error">{{ fieldError('position_id') }}</span> }
+          </div>
+          <div class="field-group">
+            <label class="field-group__label">Nombre comisión <span class="required">*</span></label>
+            <input class="field-group__input" formControlName="name" />
+            @if (fieldError('name')) { <span class="field-error">{{ fieldError('name') }}</span> }
+          </div>
+          <div class="field-group">
+            <label class="field-group__label">Tipo <span class="required">*</span></label>
+            <select class="field-group__input" formControlName="type">
+              <option value="">Seleccionar...</option>
+              @for (t of commissionTypes(); track t) {
+                <option [value]="t">{{ typeLabel(t) }}</option>
+              }
+            </select>
+            @if (fieldError('type')) { <span class="field-error">{{ fieldError('type') }}</span> }
+          </div>
+          <div class="field-group">
+            <label class="field-group__label">Valor <span class="required">*</span></label>
+            <input class="field-group__input" type="number" min="0" formControlName="value" />
+            @if (fieldError('value')) { <span class="field-error">{{ fieldError('value') }}</span> }
+          </div>
+          <div class="field-group">
+            <label class="field-group__label">Estado</label>
+            <select class="field-group__input" formControlName="status">
+              <option value="active">Activo</option>
+              <option value="inactive">Inactivo</option>
+            </select>
+          </div>
+        </div>
+        <div class="modal-box__actions">
+          <button type="button" class="btn btn--ghost" (click)="closeModal()">Cancelar</button>
+          <button type="submit" class="btn btn--primary" [disabled]="saving()">
+            @if (saving()) { <span class="btn-spinner"></span> } @else { Guardar }
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}
+
+@if (toDelete()) {
+  <div class="modal-backdrop" (click)="cancelDelete()">
+    <div class="modal-box modal-box--sm" (click)="$event.stopPropagation()">
+      <div class="modal-box__header">
+        <h3 class="modal-box__title">Eliminar comisión</h3>
+        <button class="modal-box__close" (click)="cancelDelete()">✕</button>
+      </div>
+      <p class="confirm-text">¿Eliminar la comisión <strong>{{ toDelete()!.name }}</strong>?</p>
+      <div class="modal-box__actions">
+        <button class="btn btn--ghost" (click)="cancelDelete()">Cancelar</button>
+        <button class="btn btn--danger" (click)="doDelete()">Eliminar</button>
+      </div>
+    </div>
+  </div>
+}
+
+@if (toast()) {
+  <div class="staff-toast" [class.staff-toast--error]="toast()!.type === 'error'">
+    <span>{{ toast()!.type === 'success' ? '✅' : '❌' }}</span>
+    <p>{{ toast()!.message }}</p>
+    <button (click)="toast.set(null)">✕</button>
+  </div>
+}

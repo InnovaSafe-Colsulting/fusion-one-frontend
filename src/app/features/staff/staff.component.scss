@@ -1,0 +1,101 @@
+@use 'variables' as *;
+@use 'mixins' as *;
+
+.staff-page {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-lg;
+}
+
+.tabs-nav {
+  display: flex;
+  gap: 2px;
+  background: $color-bg-surface;
+  border: 1px solid $color-border;
+  border-radius: $radius-lg;
+  padding: 4px;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  &::-webkit-scrollbar { display: none; }
+
+  &__item {
+    display: flex;
+    align-items: center;
+    gap: $spacing-xs;
+    padding: $spacing-sm $spacing-md;
+    border-radius: $radius-md;
+    border: none;
+    background: transparent;
+    color: $color-text-muted;
+    font-size: $font-size-sm;
+    font-weight: 500;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background $transition-fast, color $transition-fast;
+
+    &:hover { background: rgba($color-primary, 0.08); color: $color-text-primary; }
+
+    &--active {
+      background: $color-primary;
+      color: #000;
+      font-weight: 700;
+    }
+
+    &--disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      pointer-events: none;
+    }
+
+    &--wrapper {
+      position: relative;
+      display: flex;
+      padding: 0;
+      background: transparent;
+      border: none;
+      cursor: default;
+    }
+  }
+
+  &__icon  { font-size: 1rem; }
+  &__label { }
+}
+
+.shift-tooltip {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  background: $color-bg-surface;
+  border: 1px solid $color-border;
+  border-left: 3px solid $color-primary;
+  border-radius: $radius-md;
+  padding: $spacing-sm $spacing-md;
+  font-size: $font-size-sm;
+  color: $color-text-primary;
+  white-space: nowrap;
+  box-shadow: $shadow-lg;
+  z-index: 100;
+  pointer-events: none;
+  animation: fadeInUp 0.15s ease both;
+
+  @include respond-to('sm') {
+    white-space: normal;
+    width: 220px;
+    left: 0;
+    transform: none;
+  }
+}
+
+.tab-content {
+  min-height: 400px;
+}
+
+@include respond-to('sm') {
+  .tabs-nav__label { display: none; }
+  .tabs-nav__item  { padding: $spacing-sm; }
+  .tabs-nav__icon  { font-size: 1.25rem; }
+}
+
+@keyframes fadeInUp { from { opacity: 0; transform: translateX(-50%) translateY(4px); } to { opacity: 1; transform: translateX(-50%) translateY(0); } }

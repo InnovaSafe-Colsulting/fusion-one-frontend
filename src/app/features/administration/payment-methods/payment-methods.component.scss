@@ -140,11 +140,65 @@
 
 .form-footer {
   display: flex;
-  justify-content: flex-end;
+  justify-content: space-between;
+  align-items: center;
   gap: $spacing-sm;
   padding-top: $spacing-sm;
   border-top: 1px solid $color-border;
   flex-wrap: wrap;
+
+  &__right { display: flex; gap: $spacing-sm; }
+}
+
+.config-list {
+  list-style: disc;
+  padding-left: $spacing-md;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+
+  li { font-size: $font-size-sm; color: $color-text-primary; }
+
+  &__key { color: $color-text-muted; font-weight: 500; }
+}
+
+.field-value-display {
+  display: block;
+  padding: $spacing-sm $spacing-md;
+  background: $color-bg-overlay;
+  border: 1px solid $color-border;
+  border-radius: $radius-md;
+  font-size: $font-size-base;
+  color: $color-text-primary;
+  min-height: 40px;
+
+  &--empty { color: $color-text-muted; font-style: italic; }
+}
+
+.text-muted { color: $color-text-muted; }
+
+.config-section {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-sm;
+
+  &__title {
+    font-size: $font-size-sm;
+    font-weight: 600;
+    color: $color-text-muted;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+}
+
+.config-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: $spacing-sm;
+  align-items: center;
+
+  @include respond-to('sm') { grid-template-columns: 1fr; }
 }
 
 // Loading / Empty

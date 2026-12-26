@@ -39,4 +39,8 @@ export class PromotionService {
   delete(id: number): Observable<void> {
     return this.api.delete<void>(`promotions/${id}`);
   }
+
+  saveDiscounts(body: any): Observable<any> {
+    return this.api.post<any>('discounts', body).pipe(map(r => r?.data ?? r));
+  }
 }

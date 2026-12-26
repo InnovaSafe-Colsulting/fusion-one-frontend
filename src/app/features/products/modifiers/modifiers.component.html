@@ -140,7 +140,7 @@
           <div class="field-group">
             <label class="field-group__label">Tipo de selección <span class="required">*</span></label>
             <select class="field-group__input" [class.field-group__input--error]="fieldError('selection_type')"
-              formControlName="selection_type">
+              formControlName="selection_type" (change)="onSelectionTypeChange(form.get('selection_type')!.value ?? 'single')">
               <option value="single">☝️ Selección única</option>
               <option value="multiple">✌️ Selección múltiple</option>
             </select>
@@ -151,16 +151,14 @@
         <!-- Min + Max + Estado -->
         <div class="form-row form-row--3">
           <div class="field-group">
-            <label class="field-group__label">Mín. selección <span class="required">*</span></label>
-            <input class="field-group__input" [class.field-group__input--error]="fieldError('min_selection')"
+            <label class="field-group__label">Mín. selección</label>
+            <input class="field-group__input"
               type="number" min="0" formControlName="min_selection" />
-            @if (fieldError('min_selection')) { <span class="field-error">{{ fieldError('min_selection') }}</span> }
           </div>
           <div class="field-group">
-            <label class="field-group__label">Máx. selección <span class="required">*</span></label>
-            <input class="field-group__input" [class.field-group__input--error]="fieldError('max_selection')"
+            <label class="field-group__label">Máx. selección</label>
+            <input class="field-group__input"
               type="number" min="1" formControlName="max_selection" />
-            @if (fieldError('max_selection')) { <span class="field-error">{{ fieldError('max_selection') }}</span> }
           </div>
           <div class="field-group">
             <label class="field-group__label">Estado</label>

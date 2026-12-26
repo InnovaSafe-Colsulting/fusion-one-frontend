@@ -1,0 +1,188 @@
+<div class="tab-section">
+  <div class="tab-section__header">
+    <div>
+      <h2 class="tab-section__title">Empleados</h2>
+      <p class="tab-section__subtitle">Gestión del personal</p>
+    </div>
+    <button class="btn btn--primary" (click)="openCreate()">+ Nuevo empleado</button>
+  </div>
+
+  @if (loading()) {
+    <div class="loading"><span class="loading__spinner"></span><p>Cargando...</p></div>
+  } @else if (employees().length === 0) {
+    <div class="empty"><span class="empty__icon">👤</span><p>No hay empleados registrados</p></div>
+  } @else {
+    <div class="table-wrapper">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Nombre completo</th>
+            <th>Tipo doc.</th>
+            <th>Nro. documento</th>
+            <th>Teléfono</th>
+            <th>Correo</th>
+            <th>Cargo(s)</th>
+            <th>Estado</th>
+            <th>Opciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (emp of employees(); track emp.id) {
+            <tr>
+              <td data-label="Nombre">{{ emp.first_name }} {{ emp.last_name }}</td>
+              <td data-label="Tipo doc.">{{ emp.document_type }}</td>
+              <td data-label="Nro. doc.">{{ emp.document_number }}</td>
+              <td data-label="Teléfono">{{ emp.phone ?? '—' }}</td>
+              <td data-label="Correo">{{ emp.email ?? '—' }}</td>
+              <td data-label="Cargo(s)">{{ positionNames(emp) }}</td>
+              <td data-label="Estado">
+                <button class="badge-btn" (click)="toggleStatus(emp)"
+                  [class.badge-btn--active]="emp.status === 'active'"
+                  [class.badge-btn--inactive]="emp.status !== 'active'">
+                  {{ emp.status === 'active' ? 'Activo' : 'Inactivo' }}
+                </button>
+              </td>
+              <td data-label="Opciones">
+                <div class="actions">
+                  <button class="btn btn--ghost btn--sm" (click)="openEdit(emp)" title="Editar">✏️</button>
+                  <button class="btn btn--danger btn--sm" (click)="confirmDelete(emp)" title="Eliminar">🗑️</button>
+                </div>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</div>
+
+@if (showModal()) {
+  <div class="modal-backdrop" (click)="closeModal()">
+    <div class="modal-box" (click)="$event.stopPropagation()">
+      <div class="modal-box__header">
+        <h3 class="modal-box__title">{{ editingId() ? 'Editar empleado' : 'Nuevo empleado' }}</h3>
+        <button class="modal-box__close" (click)="closeModal()">✕</button>
+      </div>
+      <form [formGroup]="form" (ngSubmit)="save()" class="modal-form">
+        <div class="form-grid">
+          <div class="field-group">
+            <label class="field-group__label">Nombre <span class="required">*</span></label>
+            <input class="field-group__input" formControlName="first_name" />
+            @if (fieldError('first_name')) { <span class="field-error">{{ fieldError('first_name') }}</span> }
+          </div>
+          <div class="field-group">
+            <label class="field-group__label">Apellido <span class="required">*</span></label>
+            <input class="field-group__input" formControlName="last_name" />
+            @if (fieldError('last_name')) { <span class="field-error">{{ fieldError('last_name') }}</span> }
+          </div>
+          <div class="field-group">
+            <label class="field-group__label">Tipo documento <span class="required">*</span></label>
+            <select class="field-group__input" formControlName="document_type">
+              @for (dt of docTypes; track dt) { <option [value]="dt">{{ dt }}</option> }
+            </select>
+          </div>
+          <div class="field-group">
+            <label class="field-group__label">Nro. documento <span class="required">*</span></label>
+            <input class="field-group__input" formControlName="document_number" />
+            @if (editingId() === null) { <span class="field-hint">Se usará como contraseña inicial</span> }
+            @if (fieldError('document_number')) { <span class="field-error">{{ fieldError('document_number') }}</span> }
+          </div>
+          @if (editingId() === null) {
+            <div class="field-group">
+              <label class="field-group__label">Cargo</label>
+              <div class="field-group__with-action">
+                <select class="field-group__input" formControlName="position_id">
+                  <option [value]="null">Sin cargo</option>
+                  @for (p of positions(); track p.id) {
+                    <option [value]="p.id">{{ p.name }}</option>
+                  }
+                </select>
+                <button type="button" class="btn-add-role" (click)="openRoleModal()" title="Crear nuevo rol">+</button>
+              </div>
+            </div>
+          }
+          <div class="field-group">
+            <label class="field-group__label">Teléfono</label>
+            <input class="field-group__input" formControlName="phone" />
+          </div>
+          <div class="field-group">
+            <label class="field-group__label">Correo</label>
+            <input class="field-group__input" type="email" formControlName="email" />
+            @if (fieldError('email')) { <span class="field-error">{{ fieldError('email') }}</span> }
+          </div>
+          <div class="field-group">
+            <label class="field-group__label">Fecha de ingreso</label>
+            <input class="field-group__input" type="date" formControlName="hire_date" />
+          </div>
+          <div class="field-group">
+            <label class="field-group__label">Estado</label>
+            <select class="field-group__input" formControlName="status">
+              <option value="active">Activo</option>
+              <option value="inactive">Inactivo</option>
+            </select>
+          </div>
+        </div>
+        <div class="modal-box__actions">
+          <button type="button" class="btn btn--ghost" (click)="closeModal()">Cancelar</button>
+          <button type="submit" class="btn btn--primary" [disabled]="saving()">
+            @if (saving()) { <span class="btn-spinner"></span> } @else { Guardar }
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}
+
+@if (toDelete()) {
+  <div class="modal-backdrop" (click)="cancelDelete()">
+    <div class="modal-box modal-box--sm" (click)="$event.stopPropagation()">
+      <div class="modal-box__header">
+        <h3 class="modal-box__title">Eliminar empleado</h3>
+        <button class="modal-box__close" (click)="cancelDelete()">✕</button>
+      </div>
+      <p class="confirm-text">¿Eliminar a <strong>{{ toDelete()!.first_name }} {{ toDelete()!.last_name }}</strong>? Esta acción no se puede deshacer.</p>
+      <div class="modal-box__actions">
+        <button class="btn btn--ghost" (click)="cancelDelete()">Cancelar</button>
+        <button class="btn btn--danger" (click)="doDelete()">Eliminar</button>
+      </div>
+    </div>
+  </div>
+}
+
+@if (showRoleModal()) {
+  <div class="modal-backdrop" (click)="closeRoleModal()">
+    <div class="modal-box modal-box--sm" (click)="$event.stopPropagation()">
+      <div class="modal-box__header">
+        <h3 class="modal-box__title">Nuevo rol</h3>
+        <button class="modal-box__close" (click)="closeRoleModal()">✕</button>
+      </div>
+      <form [formGroup]="roleForm" (ngSubmit)="saveRole()" class="modal-form">
+        <div class="form-grid">
+          <div class="field-group field-group--full">
+            <label class="field-group__label">Nombre <span class="required">*</span></label>
+            <input class="field-group__input" formControlName="name" />
+            @if (roleFieldError('name')) { <span class="field-error">{{ roleFieldError('name') }}</span> }
+          </div>
+          <div class="field-group field-group--full">
+            <label class="field-group__label">Descripción</label>
+            <textarea class="field-group__input field-group__textarea" formControlName="description" rows="2"></textarea>
+          </div>
+        </div>
+        <div class="modal-box__actions">
+          <button type="button" class="btn btn--ghost" (click)="closeRoleModal()">Cancelar</button>
+          <button type="submit" class="btn btn--primary" [disabled]="roleSaving()">
+            @if (roleSaving()) { <span class="btn-spinner"></span> } @else { Guardar }
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}
+
+@if (toast()) {
+  <div class="staff-toast" [class.staff-toast--error]="toast()!.type === 'error'">
+    <span>{{ toast()!.type === 'success' ? '✅' : '❌' }}</span>
+    <p>{{ toast()!.message }}</p>
+    <button (click)="toast.set(null)">✕</button>
+  </div>
+}

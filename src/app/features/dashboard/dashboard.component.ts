@@ -1,10 +1,11 @@
-import { Component, inject, signal, computed, OnInit, DestroyRef } from '@angular/core';
+import { Component, inject, signal, computed, OnInit, DestroyRef, effect } from '@angular/core';
 import { DecimalPipe, DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { interval } from 'rxjs';
 import { switchMap } from 'rxjs/operators';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DashboardService } from './services/dashboard.service';
+import { BranchStateService } from '../../core/services/branch-state.service';
 import { SalesSummary } from './models/sales-summary.model';
 import { CashSummary } from './models/cash-summary.model';
 import { TablesSummary } from './models/tables-summary.model';
@@ -45,7 +46,8 @@ export class DashboardComponent implements OnInit {
   selectedOrder            = signal<KitchenOrder | null>(null);
   showAllAlerts            = signal(false);
   selectedAlertType        = signal<string | null>(null);
-  private destroyRef = inject(DestroyRef);
+  private destroyRef       = inject(DestroyRef);
+  private branchState       = inject(BranchStateService);
 
   expirationAlerts             = signal<InventoryLot[]>([]);
   showAllInventory         = signal(false);
@@ -91,7 +93,21 @@ export class DashboardComponent implements OnInit {
     }).reverse();
   });
 
+  constructor() {
+    effect(() => {
+      this.branchState.selectedBranchId();
+      this.loadAll();
+    });
+  }
+
   ngOnInit(): void {
+    interval(30000).pipe(
+      switchMap(() => this.dashboardService.getExpirationAlerts()),
+      takeUntilDestroyed(this.destroyRef)
+    ).subscribe(lots => this.expirationAlerts.set(lots));
+  }
+
+  private loadAll(): void {
     this.dashboardService.getSalesSummary().subscribe(data => this.salesSummary.set(data));
     this.dashboardService.getCashSummary().subscribe(data => this.cashSummary.set(data));
     this.dashboardService.getTablesSummary().subscribe(data => this.tablesSummary.set(data));
@@ -101,11 +117,6 @@ export class DashboardComponent implements OnInit {
     this.dashboardService.getAlertTypes().subscribe(data => this.alertTypes.set(data));
     this.dashboardService.getCriticalInventory().subscribe(res => this.criticalInventory.set(res.data));
     this.dashboardService.getRecentActivity(5).subscribe(res => this.recentActivity.set(res.data));
-
-    interval(30000).pipe(
-      switchMap(() => this.dashboardService.getExpirationAlerts()),
-      takeUntilDestroyed(this.destroyRef)
-    ).subscribe(lots => this.expirationAlerts.set(lots));
     this.dashboardService.getExpirationAlerts().subscribe(lots => this.expirationAlerts.set(lots));
     this.loadSalesByHour(this.selectedDate());
     this.loadTopProducts(this.selectedDate());
@@ -119,12 +130,7 @@ export class DashboardComponent implements OnInit {
 
   openOrder(order: KitchenOrder): void  { this.selectedOrder.set(order); }
   closeOrder(): void                     { this.selectedOrder.set(null); }
-  openAlerts(type: string | null = null): void {
-    console.log('openAlerts type:', type);
-    console.log('criticalInventory:', this.criticalInventory());
-    this.selectedAlertType.set(type);
-    this.showAllAlerts.set(true);
-  }
+  openAlerts(type: string | null = null): void { this.selectedAlertType.set(type); this.showAllAlerts.set(true); }
   closeAlerts(): void                    { this.showAllAlerts.set(false); this.selectedAlertType.set(null); }
   openInventory(): void                  { this.showAllInventory.set(true); }
   closeInventory(): void                 { this.showAllInventory.set(false); }

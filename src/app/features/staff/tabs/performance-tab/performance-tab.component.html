@@ -1,0 +1,83 @@
+<div class="tab-section">
+  <div class="tab-section__header">
+    <div>
+      <h2 class="tab-section__title">Desempeño</h2>
+      <p class="tab-section__subtitle">Estadísticas del personal</p>
+    </div>
+  </div>
+
+  @if (loadingList()) {
+    <div class="loading"><span class="loading__spinner"></span><p>Cargando empleados...</p></div>
+  } @else if (employees().length === 0) {
+    <div class="empty"><span class="empty__icon">📊</span><p>No hay empleados registrados</p></div>
+  } @else {
+    <div class="perf-layout">
+
+      <!-- Employee list -->
+      <div class="perf-list">
+        @for (emp of employees(); track emp.id) {
+          <button class="perf-list__item" [class.perf-list__item--active]="selected()?.id === emp.id" (click)="selectEmployee(emp)">
+            <span class="perf-list__avatar">{{ emp.first_name[0] }}</span>
+            <span class="perf-list__name">{{ emp.first_name }} {{ emp.last_name }}</span>
+          </button>
+        }
+      </div>
+
+      <!-- Stats -->
+      <div class="perf-detail">
+        @if (loadingPerf()) {
+          <div class="loading"><span class="loading__spinner"></span><p>Cargando estadísticas...</p></div>
+        } @else if (perf()) {
+          <!-- KPI cards -->
+          <div class="kpi-grid">
+            <div class="kpi-card">
+              <span class="kpi-card__icon">🍽️</span>
+              <div>
+                <p class="kpi-card__value">{{ perf()!.orders_attended }}</p>
+                <p class="kpi-card__label">Órdenes atendidas</p>
+              </div>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-card__icon">💵</span>
+              <div>
+                <p class="kpi-card__value">{{ formatCurrency(perf()!.total_sales) }}</p>
+                <p class="kpi-card__label">Ventas generadas</p>
+              </div>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-card__icon">⏳</span>
+              <div>
+                <p class="kpi-card__value">{{ formatCurrency(perf()!.commissions_pending) }}</p>
+                <p class="kpi-card__label">Comisiones pendientes</p>
+              </div>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-card__icon">✅</span>
+              <div>
+                <p class="kpi-card__value">{{ formatCurrency(perf()!.commissions_paid) }}</p>
+                <p class="kpi-card__label">Comisiones pagadas</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Charts -->
+          <div class="charts-grid">
+            <div class="chart-card">
+              <p class="chart-card__title">Órdenes atendidas</p>
+              <div #chartOrders class="chart-canvas"></div>
+            </div>
+            <div class="chart-card">
+              <p class="chart-card__title">Ventas y comisiones</p>
+              <div #chartSales class="chart-canvas"></div>
+            </div>
+            <div class="chart-card">
+              <p class="chart-card__title">Comisiones pagadas vs pendientes</p>
+              <div #chartPunctual class="chart-canvas"></div>
+            </div>
+          </div>
+        }
+      </div>
+
+    </div>
+  }
+</div>

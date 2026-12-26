@@ -151,7 +151,7 @@
       <!-- Tabla permisos asignados -->
       @if (loadingModAssigned()) {
         <div class="loading"><span class="loading__spinner"></span><p>Cargando permisos asignados...</p></div>
-      } @else if (moduleAssigned().length > 0) {
+      } @else if (filteredAssigned().length > 0) {
         <div class="table-wrapper">
           <table class="data-table">
             <thead>
@@ -164,7 +164,7 @@
               </tr>
             </thead>
             <tbody>
-              @for (rp of moduleAssigned(); track rp.id) {
+              @for (rp of filteredAssigned(); track rp.id) {
                 <tr>
                   <td data-label="Módulo">{{ rp.module?.name }}</td>
                   <td data-label="Rol">{{ rp.role?.name }}</td>

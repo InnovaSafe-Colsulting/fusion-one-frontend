@@ -57,11 +57,16 @@ export const SLUG_ROUTE_MAP: Record<string, string> = {
   'lots':                  '/inventory/expirations',
   // Ventas
   'pos':                '/sales/pos',
-  'orders':             '/sales/orders',
+  'pos-orders':         '/sales/orders',
+  'pos-payments':       '/sales/payments',
+  'pos-billing':        '/sales/discounts',
   'invoices':           '/sales/invoices',
   'payments':           '/sales/payments',
+  'pos-tips':           '/sales/tips',
   'tables':             '/sales/tables',
+  'discounts':          '/sales/discounts',
   // Caja
+  'cashier':            '/cash',
   'registers':          '/cash/registers',
   'sessions':           '/cash/sessions',
   'movements':          '/cash/movements',
@@ -75,8 +80,7 @@ export const SLUG_ROUTE_MAP: Record<string, string> = {
   'loyalty':            '/customers/loyalty',
   'gift-cards':         '/customers/gift-cards',
   'history':            '/customers/history',
-  // Personal
-  'employees-list':     '/employees/employees',
+  'staff':             '/staff',
   'positions':          '/employees/positions',
   'schedules':          '/employees/schedules',
   'shifts':             '/employees/shifts',

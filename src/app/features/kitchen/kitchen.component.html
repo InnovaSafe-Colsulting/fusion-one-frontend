@@ -1,0 +1,318 @@
+<div class="kitchen-page">
+  <div class="kitchen-page__header">
+    <div>
+      <h1 class="kitchen-page__title">Cocina</h1>
+      <p class="kitchen-page__subtitle">Kitchen Display System</p>
+    </div>
+    @if (activeTab() === 'dishes') {
+      <button class="btn btn--primary" (click)="openCreate()">+ Nuevo plato</button>
+    }
+  </div>
+
+  <!-- Tabs -->
+  <div class="tabs">
+    <button class="tabs__btn" [class.tabs__btn--active]="activeTab() === 'dishes'" (click)="onTabChange('dishes')">Platos</button>
+    <button class="tabs__btn" [class.tabs__btn--active]="activeTab() === 'preparation'" (click)="onTabChange('preparation')">Preparación</button>
+    <button class="tabs__btn" [class.tabs__btn--active]="activeTab() === 'orders'" (click)="onTabChange('orders')">Pedidos</button>
+  </div>
+
+  <!-- ═══ TAB 1: DISHES ═══ -->
+  @if (activeTab() === 'dishes') {
+    @if (loading()) {
+      <div class="loading"><span class="loading__spinner"></span><p>Cargando platos...</p></div>
+    } @else if (dishes().length === 0) {
+      <div class="empty"><span class="empty__icon">🍽️</span><p>No hay platos registrados</p></div>
+    } @else {
+      <div class="table-wrapper">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Categoría</th>
+              <th>Nombre</th>
+              <th>Descripción</th>
+              <th>Tiempo prep.</th>
+              <th>Estado</th>
+              <th>Opciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (dish of dishes(); track dish.id) {
+              <tr>
+                <td data-label="Categoría">{{ dish.category?.name ?? '—' }}</td>
+                <td data-label="Nombre">{{ dish.name }}</td>
+                <td data-label="Descripción">{{ dish.description ?? '—' }}</td>
+                <td data-label="Tiempo prep.">{{ dish.preparation_time }} min</td>
+                <td data-label="Estado">
+                  <button class="badge-btn"
+                    [class.badge-btn--active]="dish.status === 'active'"
+                    [class.badge-btn--inactive]="dish.status !== 'active'"
+                    (click)="toggleDishStatus(dish)">
+                    {{ dish.status === 'active' ? 'Activo' : 'Inactivo' }}
+                  </button>
+                </td>
+                <td data-label="Opciones">
+                  <div class="actions">
+                    <button class="action-btn action-btn--edit" (click)="openEdit(dish)" title="Editar">✏️</button>
+                    <button class="action-btn action-btn--delete" (click)="confirmDelete(dish)" title="Eliminar">🗑️</button>
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  }
+
+  <!-- ═══ TAB 2: PREPARATION ═══ -->
+  @if (activeTab() === 'preparation') {
+    @if (loading()) {
+      <div class="loading"><span class="loading__spinner"></span><p>Cargando...</p></div>
+    } @else if (dishes().length === 0) {
+      <div class="empty"><span class="empty__icon">👨‍🍳</span><p>No hay platos registrados</p></div>
+    } @else {
+      <div class="table-wrapper">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Nombre del plato</th>
+              <th>Productos</th>
+              <th>Cantidad</th>
+              <th>Unidad</th>
+              <th>Total</th>
+              <th>Estado</th>
+              <th>Opciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (dish of dishes(); track dish.id) {
+              <tr>
+                <td data-label="Plato">{{ dish.name }}</td>
+                <td data-label="Productos">{{ ingredientNames(dish) }}</td>
+                <td data-label="Cantidad">
+                  @if (dish.ingredients.length > 0) {
+                    @for (ing of dish.ingredients; track ing.id) {
+                      <span class="ing-val">{{ ing.quantity }}</span>
+                    }
+                  } @else { — }
+                </td>
+                <td data-label="Unidad">
+                  @if (dish.ingredients.length > 0) {
+                    @for (ing of dish.ingredients; track ing.id) {
+                      <span class="ing-val">{{ ing.unit }}</span>
+                    }
+                  } @else { — }
+                </td>
+                <td data-label="Total">
+                  @if (dish.ingredients.length > 0) {
+                    @for (ing of dish.ingredients; track ing.id) {
+                      <span class="ing-val">{{ ing.total }}</span>
+                    }
+                  } @else { — }
+                </td>
+                <td data-label="Estado">
+                  <span class="badge-btn" [class.badge-btn--active]="dish.status === 'active'" [class.badge-btn--inactive]="dish.status !== 'active'">
+                    {{ dish.status === 'active' ? 'Activo' : 'Inactivo' }}
+                  </span>
+                </td>
+                <td data-label="Opciones">
+                  <button class="btn btn--primary btn--sm" (click)="openPrepare(dish)">Preparar</button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  }
+
+  <!-- ═══ TAB 3: ORDERS ═══ -->
+  @if (activeTab() === 'orders') {
+    <div class="orders-header">
+      <span class="poll-indicator">🔴 En vivo</span>
+      <button class="btn btn--ghost btn--sm" (click)="openStream()">↺ Reconectar</button>
+    </div>
+    @if (loadingOrders()) {
+      <div class="loading"><span class="loading__spinner"></span><p>Cargando pedidos...</p></div>
+    } @else if (orders().length === 0) {
+      <div class="empty"><span class="empty__icon">📋</span><p>No hay pedidos en cocina</p></div>
+    } @else {
+      <div class="orders-grid">
+        @for (order of orders(); track order.id) {
+          <div class="order-card" [class.order-card--priority]="order.priority > 0">
+            <div class="order-card__header">
+              <div class="order-card__num">
+                Orden #{{ order.order.order_number }}
+                @if (order.priority > 0) { <span class="priority-badge">🔥 Urgente</span> }
+              </div>
+              <span class="badge {{ statusClass(order.status) }}">{{ statusLabel(order.status) }}</span>
+            </div>
+            <div class="order-card__body">
+              <p class="order-card__table">📍 {{ order.order.table?.name ?? 'Sin mesa' }}</p>
+              <div class="order-card__items">
+                @for (item of order.order.items; track item.id) {
+                  <span class="order-item">{{ item.product.name }} × {{ +item.quantity }}</span>
+                }
+              </div>
+              <div class="order-card__times">
+                @if (order.received_at)  { <span class="time-stamp">📥 {{ formatTime(order.received_at) }}</span> }
+                @if (order.started_at)   { <span class="time-stamp">⚙️ {{ formatTime(order.started_at) }}</span> }
+                @if (order.ready_at)     { <span class="time-stamp">✅ {{ formatTime(order.ready_at) }}</span> }
+                @if (order.delivered_at) { <span class="time-stamp">🚀 {{ formatTime(order.delivered_at) }}</span> }
+              </div>
+            </div>
+            @if (nextStatus(order.status)) {
+              <div class="order-card__footer">
+                <button class="btn btn--primary btn--full" (click)="updateOrderStatus(order, nextStatus(order.status)!)">
+                  {{ nextStatusLabel(order.status) }}
+                </button>
+              </div>
+            }
+          </div>
+        }
+      </div>
+    }
+  }
+</div>
+
+<!-- ═══ Modal Crear/Editar Plato ═══ -->
+@if (showModal()) {
+  <div class="modal-backdrop" (click)="closeModal()">
+    <div class="modal-box modal-box--lg" (click)="$event.stopPropagation()">
+      <div class="modal-box__header">
+        <h3 class="modal-box__title">{{ editingId() ? 'Editar plato' : 'Nuevo plato' }}</h3>
+        <button class="modal-box__close" (click)="closeModal()">✕</button>
+      </div>
+      <form [formGroup]="form" (ngSubmit)="save()" class="modal-form">
+        <div class="form-grid">
+          <div class="field-group">
+            <label class="field-group__label">Categoría</label>
+            <select class="field-group__input" formControlName="category_id">
+              <option [value]="null">Sin categoría</option>
+              @for (cat of categories(); track cat.id) {
+                <option [value]="cat.id">{{ cat.name }}</option>
+              }
+            </select>
+          </div>
+          <div class="field-group">
+            <label class="field-group__label">Nombre <span class="required">*</span></label>
+            <input class="field-group__input" formControlName="name" />
+            @if (fieldError('name')) { <span class="field-error">{{ fieldError('name') }}</span> }
+          </div>
+          <div class="field-group field-group--full">
+            <label class="field-group__label">Descripción</label>
+            <textarea class="field-group__input" formControlName="description" rows="2"></textarea>
+          </div>
+          <div class="field-group">
+            <label class="field-group__label">Tiempo de preparación (min) <span class="required">*</span></label>
+            <input class="field-group__input" type="number" min="1" formControlName="preparation_time" />
+            @if (fieldError('preparation_time')) { <span class="field-error">{{ fieldError('preparation_time') }}</span> }
+          </div>
+          <div class="field-group">
+            <label class="field-group__label">Estado</label>
+            <select class="field-group__input" formControlName="status">
+              <option value="active">Activo</option>
+              <option value="inactive">Inactivo</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Ingredients -->
+        <div class="section-divider">
+          <h3 class="section-divider__title">Ingredientes <span style="font-weight:400;font-size:.8rem">(opcional)</span></h3>
+        </div>
+
+        @if (ingredientLines().length > 0) {
+          <div class="ing-table-header">
+            <span>Producto</span><span>Cantidad</span><span>Unidad</span><span>Total</span><span></span>
+          </div>
+        }
+
+        @for (line of ingredientLines(); track $index; let i = $index) {
+          <div class="ing-line">
+            <select class="field-group__input" [value]="line.product_id" (change)="updateIngredientLine(i, 'product_id', $any($event.target).value)">
+              <option [value]="0">Seleccionar producto...</option>
+              @for (p of products(); track p.id) {
+                <option [value]="p.id">{{ p.name }}</option>
+              }
+            </select>
+            <input class="field-group__input" type="number" min="0" step="0.01" [value]="line.quantity"
+              (input)="updateIngredientLine(i, 'quantity', $any($event.target).value)" placeholder="Cant." />
+            <input class="field-group__input" [value]="line.unit"
+              (input)="updateIngredientLine(i, 'unit', $any($event.target).value)" placeholder="Unidad" />
+            <input class="field-group__input" type="number" min="0" step="0.01" [value]="line.total"
+              (input)="updateIngredientLine(i, 'total', $any($event.target).value)" placeholder="Total" />
+            <button type="button" class="btn btn--danger btn--sm" (click)="removeIngredientLine(i)">✕</button>
+          </div>
+        }
+
+        <button type="button" class="btn btn--ghost btn--sm" style="margin-top:.5rem" (click)="addIngredientLine()">+ Agregar ingrediente</button>
+
+        <div class="modal-box__actions">
+          <button type="button" class="btn btn--ghost" (click)="closeModal()">Cancelar</button>
+          <button type="submit" class="btn btn--primary" [disabled]="saving()">
+            @if (saving()) { <span class="btn-spinner"></span> } @else { Guardar }
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}
+
+<!-- ═══ Modal Preparar Plato ═══ -->
+@if (showPrepareModal()) {
+  <div class="modal-backdrop" (click)="closePrepareModal()">
+    <div class="modal-box" (click)="$event.stopPropagation()">
+      <div class="modal-box__header">
+        <h3 class="modal-box__title">Preparar: {{ preparingDish()?.name }}</h3>
+        <button class="modal-box__close" (click)="closePrepareModal()">✕</button>
+      </div>
+      <div class="modal-form">
+        <div class="field-group">
+          <label class="field-group__label">Orden de cocina <span class="required">*</span></label>
+          <select class="field-group__input" [value]="prepareOrderId()" (change)="prepareOrderId.set(+$any($event.target).value || null)">
+            <option [value]="0">Seleccionar orden...</option>
+            @for (o of orders(); track o.id) {
+              <option [value]="o.id">Orden #{{ o.order.order_number }} — {{ o.order.table?.name ?? 'Sin mesa' }}</option>
+            }
+          </select>
+        </div>
+        @if (prepareError()) {
+          <div class="prepare-error">⚠️ {{ prepareError() }}</div>
+        }
+        <div class="modal-box__actions">
+          <button type="button" class="btn btn--ghost" (click)="closePrepareModal()">Cancelar</button>
+          <button type="button" class="btn btn--primary" [disabled]="!prepareOrderId() || preparing()" (click)="confirmPrepare()">
+            @if (preparing()) { <span class="btn-spinner"></span> } @else { Confirmar }
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- ═══ Confirm Delete ═══ -->
+@if (toDelete()) {
+  <div class="modal-backdrop" (click)="cancelDelete()">
+    <div class="modal-box modal-box--sm" (click)="$event.stopPropagation()">
+      <div class="modal-box__header">
+        <h3 class="modal-box__title">Eliminar plato</h3>
+        <button class="modal-box__close" (click)="cancelDelete()">✕</button>
+      </div>
+      <p class="confirm-text">¿Eliminar <strong>{{ toDelete()!.name }}</strong>? Esta acción no se puede deshacer.</p>
+      <div class="modal-box__actions">
+        <button class="btn btn--ghost" (click)="cancelDelete()">Cancelar</button>
+        <button class="btn btn--danger" (click)="doDelete()">Eliminar</button>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- Toast -->
+@if (toast()) {
+  <div class="kitchen-toast" [class.kitchen-toast--error]="toast()!.type === 'error'">
+    <span>{{ toast()!.type === 'success' ? '✅' : '❌' }}</span>
+    <p>{{ toast()!.message }}</p>
+    <button (click)="toast.set(null)">✕</button>
+  </div>
+}

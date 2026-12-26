@@ -69,19 +69,41 @@ export class PromotionsComponent implements OnInit, OnDestroy {
   from = computed(() => this.total() === 0 ? 0 : (this.currentPage() - 1) * this.perPage() + 1);
   to   = computed(() => Math.min(this.currentPage() * this.perPage(), this.total()));
 
+  selectedProductsPreview = computed(() => {
+    const ids   = this.selectedProductIds();
+    const type  = this.form.get('type')?.value;
+    const value = +(this.form.get('value_discount')?.value ?? 0);
+    if (!ids.length || (type !== 'percentage' && type !== 'fixed')) return [];
+    return this.activeProducts()
+      .filter(p => ids.includes(p.id))
+      .map(p => {
+        const original = +p.price;
+        const discount = type === 'percentage' ? original * value / 100 : value;
+        const final    = Math.max(0, original - discount);
+        return { id: p.id, name: p.name, original, discount, final };
+      });
+  });
+
   needsValue = computed(() => {
     const t = this.form.get('type')?.value;
     return t === 'percentage' || t === 'fixed';
   });
 
+  private generateSlug(name: string): string {
+    return name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  }
+
   form = this.fb.group({
-    name:        ['', Validators.required],
-    description: [''],
-    type:        ['percentage' as PromotionType, Validators.required],
-    value:       [0],
-    starts_at:   ['', Validators.required],
-    ends_at:     ['', Validators.required],
-    is_active:   [true],
+    name:            ['', Validators.required],
+    description:     [''],
+    type:            ['percentage' as PromotionType, Validators.required],
+    value_discount:  [0],
+    max_amount:      [null as number | null],
+    min_order_total: [null as number | null],
+    valid_from:      ['', Validators.required],
+    valid_until:     ['', Validators.required],
+    status:          [true],
   });
 
   private search$ = new Subject<string>();
@@ -149,7 +171,7 @@ export class PromotionsComponent implements OnInit, OnDestroy {
     this.selectedProductIds.set([]);
     this.selectedCategoryId.set(null);
     this.loadProducts(null);
-    this.form.reset({ name: '', description: '', type: 'percentage', value: 0, starts_at: '', ends_at: '', is_active: true });
+    this.form.reset({ name: '', description: '', type: 'percentage', value_discount: 0, max_amount: null, min_order_total: null, valid_from: '', valid_until: '', status: true });
     this.showModal.set(true);
   }
 
@@ -161,13 +183,15 @@ export class PromotionsComponent implements OnInit, OnDestroy {
     this.loading.set(true);
     this.promotionService.getById(promo.id).subscribe(full => {
       this.form.patchValue({
-        name:        full.name,
-        description: full.description ?? '',
-        type:        full.type,
-        value:       +full.value,
-        starts_at:   this.toDatetimeLocal(full.starts_at),
-        ends_at:     this.toDatetimeLocal(full.ends_at),
-        is_active:   full.is_active,
+        name:            full.name,
+        description:     full.description ?? '',
+        type:            full.type,
+        value_discount:  +full.value,
+        max_amount:      full.max_amount ?? null,
+        min_order_total: full.min_order_total ?? null,
+        valid_from:      this.toDatetimeLocal(full.starts_at),
+        valid_until:     this.toDatetimeLocal(full.ends_at),
+        status:          full.is_active,
       });
       this.selectedProductIds.set(full.products?.map(p => p.id) ?? []);
       this.loading.set(false);
@@ -192,28 +216,64 @@ export class PromotionsComponent implements OnInit, OnDestroy {
     this.saving.set(true);
     this.serverErrors.set({});
     const raw = this.form.getRawValue();
-    const body: any = {
-      ...raw,
-      value:    this.needsValue() ? +raw.value! : 0,
-      starts_at: raw.starts_at?.replace('T', ' ') + ':00',
-      ends_at:   raw.ends_at?.replace('T', ' ') + ':00',
-      products:  this.selectedProductIds(),
+    const promoBody: any = {
+      name:            raw.name,
+      description:     raw.description,
+      type:            raw.type,
+      value:           this.needsValue() ? +raw.value_discount! : 0,
+      max_amount:      raw.max_amount ?? null,
+      min_order_total: raw.min_order_total ?? null,
+      starts_at:       raw.valid_from?.replace('T', ' ') + ':00',
+      ends_at:         raw.valid_until?.replace('T', ' ') + ':00',
+      is_active:       raw.status,
+      products:        this.selectedProductIds(),
     };
     const id   = this.editingId();
-    const req$ = id ? this.promotionService.update(id, body) : this.promotionService.create(body);
+    const req$ = id ? this.promotionService.update(id, promoBody) : this.promotionService.create(promoBody);
     req$.subscribe({
-      next: () => {
-        this.showModal.set(false);
-        this.saving.set(false);
-        this.showToast(id ? 'Promoción actualizada' : 'Promoción creada', 'success');
-        this.search(this.currentPage());
+      next: (saved) => {
+        const promoId = saved?.id ?? id;
+        const preview = this.selectedProductsPreview();
+        const discountBody = {
+          name:            raw.name,
+          description:     raw.description,
+          type:            raw.type,
+          value_discount:  promoBody.value,
+          slug:            this.generateSlug(raw.name ?? ''),
+          max_amount:      raw.max_amount ?? null,
+          min_order_total: raw.min_order_total ?? null,
+          valid_from:      raw.valid_from?.slice(0, 10),
+          valid_until:     raw.valid_until?.slice(0, 10),
+          status:          raw.status,
+          products:        preview.length
+            ? preview.map(p => ({ product_id: p.id, original_price: p.original, discounted_price: p.final }))
+            : this.selectedProductIds().map(id => ({ product_id: id, original_price: 0, discounted_price: 0 })),
+        };
+        this.promotionService.saveDiscounts(discountBody).subscribe({
+          next: () => this.afterSave(id),
+          error: err => {
+            if (err?.status === 422 && err?.error?.errors) this.serverErrors.set(err.error.errors);
+            else this.showToast('Error al guardar descuentos', 'error');
+            this.saving.set(false);
+          },
+        });
       },
       error: err => {
-        if (err?.status === 422 && err?.error?.errors) this.serverErrors.set(err.error.errors);
-        else this.showToast('Error al guardar la promoción', 'error');
+        if (err?.status === 422 && err?.error?.errors) {
+          const errs = err.error.errors;
+          if (errs.value) { errs.value_discount = errs.value; delete errs.value; }
+          this.serverErrors.set(errs);
+        } else this.showToast('Error al guardar la promoción', 'error');
         this.saving.set(false);
       },
     });
+  }
+
+  private afterSave(id: number | null): void {
+    this.showModal.set(false);
+    this.saving.set(false);
+    this.showToast(id ? 'Promoción actualizada' : 'Promoción creada', 'success');
+    this.search(this.currentPage());
   }
 
   fieldError(field: string): string | null {

@@ -103,6 +103,8 @@ export class ModifiersComponent implements OnInit, OnDestroy {
     this.editingId.set(null);
     this.serverErrors.set({});
     this.form.reset({ name: '', selection_type: 'single', min_selection: 0, max_selection: 1, is_active: true });
+    this.form.get('min_selection')!.disable();
+    this.form.get('max_selection')!.disable();
     this.options.clear();
     this.addOption();
     this.showModal.set(true);
@@ -118,6 +120,13 @@ export class ModifiersComponent implements OnInit, OnDestroy {
         min_selection: full.min_selection, max_selection: full.max_selection,
         is_active: full.is_active,
       });
+      if (full.selection_type === 'single') {
+        this.form.get('min_selection')!.disable();
+        this.form.get('max_selection')!.disable();
+      } else {
+        this.form.get('min_selection')!.enable();
+        this.form.get('max_selection')!.enable();
+      }
       this.options.clear();
       if (full.options?.length) {
         full.options.forEach(o => this.options.push(this.newOptionRow(o.name, +o.price)));
@@ -136,6 +145,16 @@ export class ModifiersComponent implements OnInit, OnDestroy {
       name:  [name, Validators.required],
       price: [price, [Validators.required, Validators.min(0)]],
     });
+  }
+
+  onSelectionTypeChange(val: string): void {
+    if (val === 'single') {
+      this.form.get('min_selection')!.disable();
+      this.form.get('max_selection')!.disable();
+    } else {
+      this.form.get('min_selection')!.enable();
+      this.form.get('max_selection')!.enable();
+    }
   }
 
   addOption(): void { this.options.push(this.newOptionRow()); }

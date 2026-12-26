@@ -1,3 +1,16 @@
+export interface InventoryStock {
+  id: number;
+  product_id: number;
+  product_name: string;
+  sku: string;
+  warehouse_id: number;
+  warehouse_name: string;
+  quantity: string | number;
+  reserved_quantity: string | number;
+  average_cost: string | number;
+  min_stock?: string | number;
+}
+
 export interface Inventory {
   id: number;
   warehouse_id: number;

@@ -1,0 +1,258 @@
+<div class="tips-page">
+  <div class="tips-page__header">
+    <div>
+      <h1 class="tips-page__title">Propinas</h1>
+      <p class="tips-page__subtitle">Gestión y distribución de propinas</p>
+    </div>
+    <button class="btn btn--primary" (click)="openCreate()">+ Nueva propina</button>
+  </div>
+
+  <!-- Tabs -->
+  <div class="tabs">
+    <button class="tabs__btn" [class.tabs__btn--active]="activeTab() === 'employees'" (click)="activeTab.set('employees')">
+      Propinas por empleado
+    </button>
+    <button class="tabs__btn" [class.tabs__btn--active]="activeTab() === 'days'" (click)="activeTab.set('days')">
+      Propinas por día
+    </button>
+  </div>
+
+  @if (loading()) {
+    <div class="loading"><span class="loading__spinner"></span><p>Cargando...</p></div>
+  } @else {
+
+    <!-- TAB 1: By employee -->
+    @if (activeTab() === 'employees') {
+      <div style="display:flex;justify-content:flex-end;margin-bottom:1rem">
+        <button class="btn btn--ghost" (click)="openDistPanel()">⚖️ Distribuir propinas</button>
+      </div>
+
+      @if (showDistPanel()) {
+        <div class="dist-panel">
+          <div class="dist-panel__header">
+            <span class="dist-panel__title">Distribución — Total: {{ formatCurrency(grandTotalEmployees()) }}</span>
+            <div class="dist-panel__mode">
+              <button class="btn btn--sm" [class.btn--primary]="distMode() === 'percentage'" (click)="distMode.set('percentage'); onDistValueChange()">%</button>
+              <button class="btn btn--sm" [class.btn--primary]="distMode() === 'fixed'" (click)="distMode.set('fixed'); onDistValueChange()">$</button>
+              <button class="btn btn--ghost btn--sm" (click)="distributeEvenly()">Dividir igual</button>
+              @if (savingDist()) { <span class="btn-spinner" style="margin-left:.5rem"></span> }
+              @if (distApplied() && !savingDist()) {
+                <button class="btn btn--ghost btn--sm" (click)="resetDist()">↩ Restablecer</button>
+              }
+            </div>
+          </div>
+          @if (distError()) { <p class="field-error" style="margin:.5rem 0">{{ distError() }}</p> }
+          <div class="dist-panel__lines">
+            @for (line of distLines(); track line.employee_id; let i = $index) {
+              <div class="dist-panel__line">
+                <span class="dist-panel__name">{{ line.name }}</span>
+                <input class="field-group__input dist-panel__input" type="number" min="0"
+                  [(ngModel)]="line.value" [ngModelOptions]="{standalone: true}"
+                  (blur)="updateDistLine(i, line.value)" />
+                <span class="dist-panel__suffix">{{ distMode() === 'percentage' ? '%' : '' }}</span>
+                <span class="dist-panel__result">= {{ formatCurrency(line.computed) }}</span>
+              </div>
+            }
+          </div>
+        </div>
+      }
+
+      @if (employeeRows().length === 0) {
+        <div class="empty"><span class="empty__icon">💵</span><p>No hay propinas registradas</p></div>
+      } @else {
+        @for (row of employeeRows(); track row.employee_id) {
+          <div class="emp-tip-card">
+            <div class="emp-tip-card__header">
+              <strong>{{ row.name }}</strong>
+              <span class="badge-btn badge-btn--active">Total: {{ formatCurrency(row.total) }}</span>
+            </div>
+            <table class="data-table">
+              <thead><tr><th>Fecha</th><th>Monto</th></tr></thead>
+              <tbody>
+                @for (t of row.tips; track t.tipId) {
+                  <tr>
+                    <td>{{ formatDate(t.date) }}</td>
+                    <td>{{ formatCurrency(t.amount) }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+        <div class="tips-grand-total">
+          <span>Total general</span>
+          <strong>{{ formatCurrency(grandTotalEmployees()) }}</strong>
+        </div>
+      }
+    }
+
+    <!-- TAB 2: By day (CRUD) -->
+    @if (activeTab() === 'days') {
+      @if (tips().length === 0) {
+        <div class="empty"><span class="empty__icon">📅</span><p>No hay propinas registradas</p></div>
+      } @else {
+        <div class="table-wrapper">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Fecha</th>
+                <th>Factura</th>
+                <th>Monto</th>
+                <th>Estado</th>
+                <th>Opciones</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (tip of tips(); track tip.id) {
+                <tr>
+                  <td data-label="Fecha">{{ formatDate(tip.created_at.slice(0,10)) }}</td>
+                  <td data-label="Factura">POS-{{ tip.invoice.invoice_number }}</td>
+                  <td data-label="Monto">{{ formatCurrency(+tip.amount) }}</td>
+                  <td data-label="Estado">
+                    <button class="badge-btn"
+                      [class.badge-btn--active]="tip.status === 'paid'"
+                      [class.badge-btn--inactive]="tip.status === 'pending'"
+                      (click)="toggleStatus(tip)">
+                      {{ tip.status === 'paid' ? 'Pagado' : 'Pendiente' }}
+                    </button>
+                  </td>
+                  <td data-label="Opciones">
+                    <div class="actions">
+                      <button class="action-btn action-btn--edit" (click)="openEdit(tip)" title="Editar">✏️</button>
+                      <button class="action-btn action-btn--delete" (click)="confirmDelete(tip)" title="Eliminar">🗑️</button>
+                    </div>
+                  </td>
+                </tr>
+              }
+            </tbody>
+            <tfoot>
+              <tr>
+                <td colspan="2"><strong>Total general</strong></td>
+                <td><strong>{{ formatCurrency(grandTotalDays()) }}</strong></td>
+                <td colspan="2"></td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      }
+    }
+  }
+</div>
+
+<!-- Modal nueva/editar propina -->
+@if (showModal()) {
+  <div class="modal-backdrop" (click)="closeModal()">
+    <div class="modal-box" (click)="$event.stopPropagation()">
+      <div class="modal-box__header">
+        <h3 class="modal-box__title">{{ editingId() ? 'Editar propina' : 'Nueva propina' }}</h3>
+        <button class="modal-box__close" (click)="closeModal()">✕</button>
+      </div>
+      <form [formGroup]="form" (ngSubmit)="save()" class="modal-form">
+        <div class="form-grid">
+          <div class="field-group">
+            <label class="field-group__label">Factura <span class="required">*</span></label>
+            <select class="field-group__input" formControlName="invoice_id" (change)="recalcAmount()">
+              <option [value]="null">Seleccionar...</option>
+              @for (inv of invoices(); track inv.id) {
+                <option [value]="inv.id">POS-{{ inv.invoice_number }} — {{ formatCurrency(+inv.total) }}</option>
+              }
+            </select>
+            @if (fieldError('invoice_id')) { <span class="field-error">{{ fieldError('invoice_id') }}</span> }
+          </div>
+          <div class="field-group">
+            <label class="field-group__label">Tipo de propina <span class="required">*</span></label>
+            <select class="field-group__input" formControlName="tip_type" (change)="recalcAmount()">
+              <option value="percentage">Porcentaje</option>
+              <option value="fixed">Valor fijo</option>
+            </select>
+          </div>
+          <div class="field-group">
+            <label class="field-group__label">
+              {{ form.get('tip_type')?.value === 'percentage' ? 'Porcentaje (%)' : 'Valor fijo' }}
+              <span class="required">*</span>
+            </label>
+            <input class="field-group__input" formControlName="tip_value"
+              [type]="form.get('tip_type')?.value === 'percentage' ? 'number' : 'number'"
+              [step]="form.get('tip_type')?.value === 'percentage' ? '1' : '0.01'"
+              min="0"
+              (input)="recalcAmount()" />
+            @if (fieldError('tip_value')) { <span class="field-error">{{ fieldError('tip_value') }}</span> }
+          </div>
+          <div class="field-group">
+            <label class="field-group__label">Estado</label>
+            <select class="field-group__input" formControlName="status">
+              <option value="pending">Pendiente</option>
+              <option value="paid">Pagado</option>
+            </select>
+          </div>
+        </div>
+
+        @if (calculatedAmount() > 0) {
+          <div class="amount-preview">
+            <span>Monto a cobrar</span>
+            <strong>{{ formatCurrency(calculatedAmount()) }}</strong>
+          </div>
+        }
+
+        <div class="section-divider">
+          <h3 class="section-divider__title">Distribución por empleado <span style="font-weight:400;font-size:.8rem">(opcional)</span></h3>
+        </div>
+
+        @for (line of empLines(); track $index; let i = $index) {
+          <div class="emp-line">
+            <select class="field-group__input" [value]="line.employee_id" (change)="updateEmpLine(i, 'employee_id', $any($event.target).value)">
+              <option [value]="0">Seleccionar empleado...</option>
+              @for (emp of employees(); track emp.id) {
+                <option [value]="emp.id">{{ emp.first_name }} {{ emp.last_name }}</option>
+              }
+            </select>
+            <input class="field-group__input" type="number" min="0" [value]="line.amount"
+              (input)="updateEmpLine(i, 'amount', $any($event.target).value)" placeholder="Monto" />
+            <button type="button" class="btn btn--danger btn--sm" (click)="removeEmpLine(i)">✕</button>
+          </div>
+        }
+
+        @if (empLines().length > 0) {
+          <p class="emp-lines-total" [class.emp-lines-total--error]="empLinesTotal() !== amountValue">
+            Suma empleados: {{ formatCurrency(empLinesTotal()) }}
+            @if (empLinesTotal() !== amountValue) { — debe ser igual al monto total }
+          </p>
+        }
+
+        <button type="button" class="btn btn--ghost btn--sm" style="margin-top:.25rem" (click)="addEmpLine()">+ Agregar empleado</button>
+
+        <div class="modal-box__actions">
+          <button type="button" class="btn btn--ghost" (click)="closeModal()">Cancelar</button>
+          <button type="submit" class="btn btn--primary" [disabled]="saving()">
+            @if (saving()) { <span class="btn-spinner"></span> } @else { Guardar }
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}
+
+<!-- Confirm delete -->
+@if (toDelete()) {
+  <div class="modal-backdrop" (click)="cancelDelete()">
+    <div class="modal-box modal-box--sm" (click)="$event.stopPropagation()">
+      <div class="modal-box__header">
+        <h3 class="modal-box__title">Eliminar propina</h3>
+        <button class="modal-box__close" (click)="cancelDelete()">✕</button>
+      </div>
+      <p class="confirm-text">¿Eliminar la propina de <strong>{{ formatCurrency(+toDelete()!.amount) }}</strong>?</p>
+      <div class="modal-box__actions">
+        <button class="btn btn--ghost" (click)="cancelDelete()">Cancelar</button>
+        <button class="btn btn--danger" (click)="doDelete()">Eliminar</button>
+      </div>
+    </div>
+  </div>
+}
+
+@if (toast()) {
+  <div class="staff-toast" [class.staff-toast--error]="toast()!.type === 'error'">
+    <span>{{ toast()!.type === 'success' ? '✅' : '❌' }}</span>
+    <p>{{ toast()!.message }}</p>
+    <button (click)="toast.set(null)">✕</button>
+  </div>
+}

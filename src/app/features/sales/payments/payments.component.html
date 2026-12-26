@@ -1,0 +1,202 @@
+<div class="payments-page">
+
+  <!-- Header -->
+  <div class="payments-page__header">
+    <div>
+      <h1 class="payments-page__title">Pagos</h1>
+      <p class="payments-page__subtitle">Comprobantes pendientes de cobro</p>
+    </div>
+    <button class="btn btn--ghost" (click)="loadAll()">↺ Actualizar</button>
+  </div>
+
+  @if (loading()) {
+    <div class="loading"><span class="loading__spinner"></span><p>Cargando comprobantes...</p></div>
+  } @else if (invoices().length === 0) {
+    <div class="empty"><span class="empty__icon">💳</span><p>No hay comprobantes pendientes de cobro</p></div>
+  } @else {
+    <div class="invoice-list">
+      @for (inv of invoices(); track inv.id) {
+        <div class="invoice-card">
+
+          <!-- Card header -->
+          <div class="invoice-card__header" (click)="toggleExpand(inv.id)">
+            <div class="invoice-card__meta">
+              <span class="invoice-num">POS-{{ inv.invoice_number }}</span>
+              <span class="badge badge--pending">Pendiente</span>
+            </div>
+            <div class="invoice-card__info">
+              @if (inv.order) {
+                <span class="info-chip">🍽️ Orden #{{ inv.order.order_number }}</span>
+                @if (inv.order.table_id) {
+                  <span class="info-chip">🪑 Mesa {{ inv.order.table_id }}</span>
+                }
+                <span class="info-chip info-chip--type">{{ inv.order.type }}</span>
+              }
+              @if (inv.customer) {
+                <span class="info-chip">👤 {{ inv.customer.name }}</span>
+              } @else {
+                <span class="info-chip info-chip--muted">Sin cliente</span>
+              }
+            </div>
+            <div class="invoice-card__right">
+              <span class="invoice-total">{{ formatCurrency(inv.total) }}</span>
+              <span class="expand-icon" [class.expand-icon--open]="expandedId() === inv.id">▾</span>
+            </div>
+          </div>
+
+          <!-- Expandable detail -->
+          @if (expandedId() === inv.id) {
+            <div class="invoice-card__detail">
+
+              <!-- Items table -->
+              @if (inv.order?.items?.length) {
+                <div class="items-section">
+                  <p class="section-label">Productos</p>
+                  <div class="items-table">
+                    <div class="items-table__head">
+                      <span>Producto</span>
+                      <span class="text-right">Cant.</span>
+                      <span class="text-right">P. Unit.</span>
+                      <span class="text-right">Subtotal</span>
+                    </div>
+                    @for (item of inv.order!.items; track item.id) {
+                      <div class="items-table__row">
+                        <span>{{ item.product.name }}</span>
+                        <span class="text-right">{{ item.quantity }}</span>
+                        <span class="text-right">{{ formatCurrency(item.unit_price) }}</span>
+                        <span class="text-right">{{ formatCurrency(item.subtotal) }}</span>
+                      </div>
+                    }
+                  </div>
+                </div>
+              }
+
+              <!-- Totals -->
+              <div class="totals-section">
+                <div class="totals-row"><span>Subtotal</span><span>{{ formatCurrency(inv.subtotal) }}</span></div>
+                @if (+inv.discount > 0) {
+                  <div class="totals-row"><span>Descuento</span><span class="text-discount">- {{ formatCurrency(inv.discount) }}</span></div>
+                }
+                @if (+inv.tax > 0) {
+                  <div class="totals-row"><span>Impuesto</span><span>{{ formatCurrency(inv.tax) }}</span></div>
+                }
+                @if (inv.tip != null && +inv.tip > 0) {
+                  <div class="totals-row"><span>Propina</span><span>{{ formatCurrency(inv.tip ?? null) }}</span></div>
+                }
+                <div class="totals-row totals-row--total"><span>Total</span><strong>{{ formatCurrency(inv.total) }}</strong></div>
+              </div>
+
+              <div class="invoice-card__footer">
+                <span class="text-muted">{{ formatDate(inv.issued_at) }}</span>
+                <button class="btn btn--primary" (click)="openPay(inv); $event.stopPropagation()">💳 Cobrar</button>
+              </div>
+
+            </div>
+          }
+
+        </div>
+      }
+    </div>
+  }
+
+</div>
+
+<!-- ═══ Modal Cobro ═══ -->
+@if (activeInvoice()) {
+  <div class="modal-backdrop" (click)="closeModal()">
+    <div class="modal-box" (click)="$event.stopPropagation()">
+      <div class="modal-box__header">
+        <h3 class="modal-box__title">Cobrar POS-{{ activeInvoice()!.invoice_number }}</h3>
+        <button class="modal-box__close" (click)="closeModal()">✕</button>
+      </div>
+
+      <!-- Resumen -->
+      <div class="invoice-summary">
+        <div class="invoice-summary__row"><span>Subtotal</span><span>{{ formatCurrency(activeInvoice()!.subtotal) }}</span></div>
+        @if (+activeInvoice()!.discount > 0) {
+          <div class="invoice-summary__row"><span>Descuento</span><span class="text-discount">- {{ formatCurrency(activeInvoice()!.discount) }}</span></div>
+        }
+        @if (+activeInvoice()!.tax > 0) {
+          <div class="invoice-summary__row"><span>Impuesto</span><span>{{ formatCurrency(activeInvoice()!.tax) }}</span></div>
+        }
+        @if (activeInvoice()!.tip != null && +(activeInvoice()!.tip!) > 0) {
+          <div class="invoice-summary__row"><span>Propina</span><span>{{ formatCurrency(activeInvoice()!.tip ?? null) }}</span></div>
+        }
+        <div class="invoice-summary__row invoice-summary__row--total">
+          <span>Total a cobrar</span><strong>{{ formatCurrency(activeInvoice()!.total) }}</strong>
+        </div>
+      </div>
+
+      <!-- Líneas de pago -->
+      <p class="section-label">Método(s) de pago</p>
+
+      <div class="pay-rows">
+        @for (row of payRows(); track $index) {
+          <div class="pay-row">
+            <div class="field-group">
+              <label class="field-group__label">Método <span class="required">*</span></label>
+              <select class="field-group__input"
+                [ngModel]="row.payment_method_id" [ngModelOptions]="{standalone: true}"
+                (ngModelChange)="onMethodChange($index, +$event)">
+                <option [ngValue]="null">Seleccionar...</option>
+                @for (m of paymentMethods(); track m.id) {
+                  <option [value]="m.id">{{ m.name }}</option>
+                }
+              </select>
+            </div>
+            <div class="field-group">
+              <label class="field-group__label">Monto <span class="required">*</span></label>
+              <input class="field-group__input" type="number" min="0"
+                [ngModel]="row.amount" [ngModelOptions]="{standalone: true}"
+                (ngModelChange)="updateRow($index, 'amount', +$event)"
+                [readonly]="isFixed(row.payment_method_id)" />
+            </div>
+            @if (isFixed(row.payment_method_id)) {
+              <div class="field-group">
+                <label class="field-group__label">Referencia <span class="required">*</span></label>
+                <input class="field-group__input" type="text" placeholder="Nro. transacción"
+                  [ngModel]="row.reference" [ngModelOptions]="{standalone: true}"
+                  (ngModelChange)="updateRow($index, 'reference', $event)" />
+              </div>
+            }
+            <button class="remove-row-btn" [disabled]="payRows().length === 1" (click)="removeRow($index)" title="Quitar">✕</button>
+          </div>
+        }
+      </div>
+
+      <button class="btn btn--ghost btn--dashed" (click)="addRow()">＋ Agregar método</button>
+
+      <!-- Totales -->
+      <div class="pay-totals">
+        <div class="pay-totals__row">
+          <span>Total pagado</span>
+          <span [class.pay-totals__ok]="totalPaid() >= +(activeInvoice()!.total)">{{ formatCurrency(totalPaid()) }}</span>
+        </div>
+        @if (remaining() > 0) {
+          <div class="pay-totals__row pay-totals__row--remaining"><span>Faltante</span><span>{{ formatCurrency(remaining()) }}</span></div>
+        }
+        @if (change() > 0 && payRows().some(r => isCash(r.payment_method_id))) {
+          <div class="pay-totals__row pay-totals__row--change"><span>💵 Cambio a devolver</span><strong>{{ formatCurrency(change()) }}</strong></div>
+        }
+      </div>
+
+      <div class="modal-box__actions">
+        <button class="btn btn--ghost" (click)="closeModal()">Cancelar</button>
+        <button class="btn btn--primary" [disabled]="!canPay() || paying()" (click)="confirmPay()">
+          @if (paying()) { <span class="btn-spinner"></span> } @else { ✔ Confirmar pago }
+        </button>
+      </div>
+
+    </div>
+  </div>
+}
+
+<!-- Toast -->
+@if (toast()) {
+  <div class="payments-toast" [class.payments-toast--error]="toast()!.type === 'error'">
+    <span class="payments-toast__icon">{{ toast()!.type === 'success' ? '✅' : '❌' }}</span>
+    <p class="payments-toast__msg">{{ toast()!.message }}</p>
+    <button class="payments-toast__close" (click)="closeToast()">✕</button>
+    <span class="payments-toast__bar"></span>
+  </div>
+}

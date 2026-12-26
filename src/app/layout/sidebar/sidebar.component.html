@@ -11,64 +11,66 @@
 
   <!-- Navigation -->
   <nav class="sidebar__nav">
-    @for (item of navItems(); track item.id) {
+    @if (isAdmin()) {
+      @for (item of navItems(); track item.id) {
 
-      @if (!hasChildren(item)) {
-        <a
-          class="nav-item"
-          [class.nav-item--active]="isActive(item.slug)"
-          [routerLink]="getRoute(item.slug)"
-          (click)="selectSlug(item.slug)"
-        >
-          <span class="nav-item__icon">{{ getIcon(item.slug) }}</span>
-          <span class="nav-item__label">{{ item.name }}</span>
-        </a>
-      } @else {
-        <div class="nav-item" [class.nav-item--expanded]="expandedItem() === item.id" (click)="toggleItem(item.id)">
-          <span class="nav-item__icon">{{ getIcon(item.slug) }}</span>
-          <span class="nav-item__label">{{ item.name }}</span>
-          <span class="nav-item__arrow">{{ expandedItem() === item.id ? '▾' : '›' }}</span>
-        </div>
-
-        @if (expandedItem() === item.id) {
-          <div class="nav-submenu">
-            @for (child of item.children; track child.id) {
-
-              @if (!hasChildren(child)) {
-                <a
-                  class="nav-submenu__item"
-                  [class.nav-submenu__item--active]="isActive(child.slug)"
-                  [routerLink]="getRoute(child.slug)"
-                  (click)="selectSlug(child.slug)"
-                >
-                  {{ child.name }}
-                </a>
-              } @else {
-                <div class="nav-submenu__group">
-                  <button class="nav-submenu__group-label" (click)="expandedGroup.update(v => v === child.id ? null : child.id)">
-                    <span>{{ child.name }}</span>
-                    <span class="nav-submenu__group-arrow">{{ expandedGroup() === child.id ? '▾' : '›' }}</span>
-                  </button>
-                  @if (expandedGroup() === child.id) {
-                    @for (sub of child.children; track sub.id) {
-                      <a
-                        class="nav-submenu__item nav-submenu__item--nested"
-                        [class.nav-submenu__item--active]="isActive(sub.slug)"
-                        [routerLink]="getRoute(sub.slug)"
-                        (click)="selectSlug(sub.slug)"
-                      >
-                        {{ sub.name }}
-                      </a>
-                    }
-                  }
-                </div>
-              }
-
-            }
+        @if (!hasChildren(item)) {
+          <a
+            class="nav-item"
+            [class.nav-item--active]="isActive(item.slug)"
+            [routerLink]="getRoute(item.slug)"
+            (click)="selectSlug(item.slug)"
+          >
+            <span class="nav-item__icon">{{ getIcon(item.slug) }}</span>
+            <span class="nav-item__label">{{ formatName(item.name) }}</span>
+          </a>
+        } @else {
+          <div class="nav-item" [class.nav-item--expanded]="expandedItem() === item.id" (click)="toggleItem(item.id)">
+            <span class="nav-item__icon">{{ getIcon(item.slug) }}</span>
+            <span class="nav-item__label">{{ formatName(item.name) }}</span>
+            <span class="nav-item__arrow">{{ expandedItem() === item.id ? '▾' : '›' }}</span>
           </div>
-        }
-      }
 
+          @if (expandedItem() === item.id) {
+            <div class="nav-submenu">
+              @for (child of item.children; track child.id) {
+
+                @if (!hasChildren(child)) {
+                  <a
+                    class="nav-submenu__item"
+                    [class.nav-submenu__item--active]="isActive(child.slug)"
+                    [routerLink]="getRoute(child.slug)"
+                    (click)="selectSlug(child.slug)"
+                  >
+                    {{ formatName(child.name) }}
+                  </a>
+                } @else {
+                  <div class="nav-submenu__group">
+                    <button class="nav-submenu__group-label" (click)="expandedGroup.update(v => v === child.id ? null : child.id)">
+                      <span>{{ formatName(child.name) }}</span>
+                      <span class="nav-submenu__group-arrow">{{ expandedGroup() === child.id ? '▾' : '›' }}</span>
+                    </button>
+                    @if (expandedGroup() === child.id) {
+                      @for (sub of child.children; track sub.id) {
+                        <a
+                          class="nav-submenu__item nav-submenu__item--nested"
+                          [class.nav-submenu__item--active]="isActive(sub.slug)"
+                          [routerLink]="getRoute(sub.slug)"
+                          (click)="selectSlug(sub.slug)"
+                        >
+                          {{ formatName(sub.name) }}
+                        </a>
+                      }
+                    }
+                  </div>
+                }
+
+              }
+            </div>
+          }
+        }
+
+      }
     }
   </nav>
 

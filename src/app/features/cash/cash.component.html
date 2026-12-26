@@ -1,0 +1,469 @@
+<div class="cash-page">
+
+  <!-- Header -->
+  <div class="cash-page__header">
+    <div>
+      <h1 class="cash-page__title">Caja</h1>
+      <p class="cash-page__subtitle">Gestión de caja registradora</p>
+    </div>
+    <button class="btn btn--ghost btn--sm" (click)="openModal('history')">📋 Historial</button>
+  </div>
+
+  @if (loading()) {
+    <div class="loading"><span class="loading__spinner"></span><p>Cargando estado de caja...</p></div>
+  } @else if (!current()) {
+
+    <!-- ═══ CAJA CERRADA ═══ -->
+    <div class="cash-closed">
+      <div class="cash-closed__icon">🔒</div>
+      <h2 class="cash-closed__title">La caja está cerrada</h2>
+      <p class="cash-closed__desc">Abre la caja para comenzar a registrar movimientos del turno.</p>
+      <button class="btn btn--primary btn--lg" (click)="openModal('open')">🔓 Abrir caja</button>
+    </div>
+
+  } @else {
+
+    <!-- ═══ CAJA ABIERTA ═══ -->
+    <div class="cash-open">
+
+      <!-- Info card -->
+      <div class="cash-card" [class.cash-card--negative]="isNegative()">
+        <div class="cash-card__row">
+          <div class="cash-card__info">
+            <span class="cash-card__label">Caja</span>
+            <span class="cash-card__value">{{ current()!.name }} <small class="cash-card__code">({{ current()!.code }})</small></span>
+          </div>
+          <div class="cash-card__info">
+            <span class="cash-card__label">Apertura</span>
+            <span class="cash-card__value">{{ formatDate(current()!.opened_at) }}</span>
+          </div>
+        </div>
+        <div class="cash-card__balance-row">
+          <span class="cash-card__balance-label">Saldo actual</span>
+          <span class="cash-card__balance" [class.cash-card__balance--negative]="isNegative()">
+            {{ formatCurrency(current()!.actual_amount) }}
+            @if (isNegative()) { <span class="cash-card__neg-badge">⚠️ Saldo negativo</span> }
+          </span>
+        </div>
+      </div>
+
+      <!-- Actions -->
+      <div class="cash-actions">
+        <button class="cash-action-btn cash-action-btn--income"    (click)="openModal('income')">
+          <span class="cash-action-btn__icon">💵</span>
+          <span>Ingreso</span>
+        </button>
+        <button class="cash-action-btn cash-action-btn--withdrawal" (click)="openModal('withdrawal')">
+          <span class="cash-action-btn__icon">💸</span>
+          <span>Retiro</span>
+        </button>
+        <button class="cash-action-btn cash-action-btn--movements"  (click)="openModal('movements')">
+          <span class="cash-action-btn__icon">📊</span>
+          <span>Movimientos</span>
+        </button>
+        <button class="cash-action-btn cash-action-btn--close"      (click)="openModal('close')">
+          <span class="cash-action-btn__icon">🔒</span>
+          <span>Cerrar caja</span>
+        </button>
+      </div>
+
+    </div>
+  }
+
+</div>
+
+<!-- ═══ Modal Abrir Caja ═══ -->
+@if (activeModal() === 'open') {
+  <div class="modal-backdrop" (click)="closeModal()">
+    <div class="modal-box modal-box--lg" (click)="$event.stopPropagation()">
+      <div class="modal-box__header">
+        <h3 class="modal-box__title">🔓 Abrir caja</h3>
+        <button class="modal-box__close" (click)="closeModal()">✕</button>
+      </div>
+      <form [formGroup]="openForm" (ngSubmit)="submitOpen()" class="modal-form">
+        <div class="form-grid">
+
+          <div class="field-group">
+            <label class="field-group__label">Sucursal <span class="required">*</span></label>
+            <select class="field-group__input" formControlName="branch_id"
+              (change)="onBranchChange(+$any($event.target).value)">
+              <option [value]="null" disabled>Seleccionar sucursal...</option>
+              @for (b of branches(); track b.id) {
+                <option [value]="b.id">{{ b.name }}</option>
+              }
+            </select>
+            @if (fieldError('open','branch_id')) { <span class="field-error">{{ fieldError('open','branch_id') }}</span> }
+          </div>
+
+          <div class="field-group">
+            <label class="field-group__label">Nombre de la caja <span class="required">*</span></label>
+            <input class="field-group__input" formControlName="name" placeholder="Ej: Caja Principal" />
+            @if (fieldError('open','name')) { <span class="field-error">{{ fieldError('open','name') }}</span> }
+          </div>
+
+          <div class="field-group">
+            <label class="field-group__label">Código <span class="required">*</span></label>
+            <input class="field-group__input" formControlName="code" placeholder="Ej: CAJA-01" />
+            @if (fieldError('open','code')) { <span class="field-error">{{ fieldError('open','code') }}</span> }
+          </div>
+
+          <div class="field-group">
+            <label class="field-group__label">Usuario apertura <span class="required">*</span></label>
+            <select class="field-group__input" formControlName="opened_by">
+              <option [value]="null" disabled>Seleccionar empleado...</option>
+              @for (emp of employees(); track emp.id) {
+                <option [value]="emp.id">{{ empName(emp) }}</option>
+              }
+            </select>
+            @if (fieldError('open','opened_by')) { <span class="field-error">{{ fieldError('open','opened_by') }}</span> }
+          </div>
+
+          <div class="field-group">
+            <label class="field-group__label">Monto inicial</label>
+            <input class="field-group__input" type="number" min="0" step="0.01" formControlName="opening_amount" placeholder="0" />
+            @if (fieldError('open','opening_amount')) { <span class="field-error">{{ fieldError('open','opening_amount') }}</span> }
+          </div>
+
+          <div class="field-group field-group--full">
+            <label class="field-group__label">Fecha y hora de apertura</label>
+            <input class="field-group__input" [value]="nowString()" readonly />
+          </div>
+
+        </div>
+
+        <div class="modal-box__actions modal-box__actions--col">
+          <div class="modal-box__actions--row">
+            <button type="button" class="btn btn--ghost" (click)="closeModal()">Cancelar</button>
+            <button type="submit" class="btn btn--primary" [disabled]="saving()">
+              @if (saving()) { <span class="btn-spinner"></span> } @else { Abrir caja }
+            </button>
+          </div>
+          <button type="button" class="btn btn--ghost btn--sm cash-skip-btn" (click)="submitOpen(true)">
+            Abrir sin registrar efectivo inicial
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}
+
+<!-- ═══ Modal Historial ═══ -->
+@if (activeModal() === 'history') {
+  <div class="modal-backdrop" (click)="closeModal()">
+    <div class="modal-box modal-box--xl" (click)="$event.stopPropagation()">
+      <div class="modal-box__header">
+        <h3 class="modal-box__title">📋 Historial de cajas</h3>
+        <button class="modal-box__close" (click)="closeModal()">✕</button>
+      </div>
+      @if (history().length === 0) {
+        <div class="empty"><span class="empty__icon">📭</span><p>Sin historial registrado</p></div>
+      } @else {
+        <div class="table-wrapper">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Nombre</th>
+                <th>Código</th>
+                <th>Sucursal</th>
+                <th>Apertura</th>
+                <th>Cierre</th>
+                <th>Saldo</th>
+                <th>Estado</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (reg of history(); track reg.id) {
+                <tr>
+                  <td data-label="Nombre">{{ reg.name }}</td>
+                  <td data-label="Código">{{ reg.code }}</td>
+                  <td data-label="Sucursal">{{ reg.branch?.name ?? '—' }}</td>
+                  <td data-label="Apertura">{{ formatDate(reg.opened_at) }}</td>
+                  <td data-label="Cierre">{{ formatDate(reg.closed_at) }}</td>
+                  <td data-label="Saldo" [class.text-negative]="+reg.actual_amount < 0">{{ formatCurrency(reg.actual_amount) }}</td>
+                  <td data-label="Estado">
+                    <span class="badge-btn" [class.badge-btn--active]="reg.status === 'active'" [class.badge-btn--inactive]="reg.status !== 'active'">
+                      {{ reg.status === 'active' ? 'Abierta' : 'Cerrada' }}
+                    </span>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+      <div class="modal-box__actions">
+        <button class="btn btn--ghost" (click)="closeModal()">Cerrar</button>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- ═══ Modal Ingreso ═══ -->
+@if (activeModal() === 'income') {
+  <div class="modal-backdrop" (click)="closeModal()">
+    <div class="modal-box" (click)="$event.stopPropagation()">
+      <div class="modal-box__header">
+        <h3 class="modal-box__title">💵 Registrar ingreso</h3>
+        <button class="modal-box__close" (click)="closeModal()">✕</button>
+      </div>
+      <form [formGroup]="movForm" (ngSubmit)="submitMovement()" class="modal-form">
+        <div class="form-grid">
+          <div class="field-group field-group--full">
+            <label class="field-group__label">Usuario</label>
+            <input class="field-group__input" [value]="empName(employees().find(e => e.id === current()!.opened_by) ?? employees()[0])" readonly />
+          </div>
+          <div class="field-group field-group--full">
+            <label class="field-group__label">Tipo</label>
+            <input class="field-group__input" value="Ingreso" readonly />
+          </div>
+          <div class="field-group field-group--full">
+            <label class="field-group__label">Cantidad <span class="required">*</span></label>
+            <input class="field-group__input" type="number" min="0.01" step="0.01" formControlName="amount" />
+            @if (fieldError('mov','amount')) { <span class="field-error">{{ fieldError('mov','amount') }}</span> }
+          </div>
+          <div class="field-group field-group--full">
+            <label class="field-group__label">Razón <span class="required">*</span></label>
+            <input class="field-group__input" formControlName="reason" placeholder="Motivo del ingreso" />
+            @if (fieldError('mov','reason')) { <span class="field-error">{{ fieldError('mov','reason') }}</span> }
+          </div>
+        </div>
+        <div class="modal-box__actions">
+          <button type="button" class="btn btn--ghost" (click)="closeModal()">Cancelar</button>
+          <button type="submit" class="btn btn--primary" [disabled]="saving()">
+            @if (saving()) { <span class="btn-spinner"></span> } @else { Registrar }
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}
+
+<!-- ═══ Modal Retiro ═══ -->
+@if (activeModal() === 'withdrawal') {
+  <div class="modal-backdrop" (click)="closeModal()">
+    <div class="modal-box" (click)="$event.stopPropagation()">
+      <div class="modal-box__header">
+        <h3 class="modal-box__title">💸 Registrar retiro</h3>
+        <button class="modal-box__close" (click)="closeModal()">✕</button>
+      </div>
+      <form [formGroup]="movForm" (ngSubmit)="submitMovement()" class="modal-form">
+        <div class="form-grid">
+          <div class="field-group field-group--full">
+            <label class="field-group__label">Usuario</label>
+            <input class="field-group__input" [value]="empName(employees().find(e => e.id === current()!.opened_by) ?? employees()[0])" readonly />
+          </div>
+          <div class="field-group field-group--full">
+            <label class="field-group__label">Tipo</label>
+            <input class="field-group__input" value="Retiro" readonly />
+          </div>
+          <div class="field-group field-group--full">
+            <label class="field-group__label">Cantidad <span class="required">*</span></label>
+            <input class="field-group__input" type="number" min="0.01" step="0.01" formControlName="amount" />
+            @if (fieldError('mov','amount')) { <span class="field-error">{{ fieldError('mov','amount') }}</span> }
+          </div>
+          <div class="field-group field-group--full">
+            <label class="field-group__label">Razón <span class="required">*</span></label>
+            <input class="field-group__input" formControlName="reason" placeholder="Motivo del retiro" />
+            @if (fieldError('mov','reason')) { <span class="field-error">{{ fieldError('mov','reason') }}</span> }
+          </div>
+          <div class="field-group">
+            <label class="field-group__label">Entidad relacionada</label>
+            <select class="field-group__input" formControlName="entity">
+              <option [value]="null">Ninguna</option>
+              @for (opt of entityOptions; track opt.value) {
+                <option [value]="opt.value">{{ opt.label }}</option>
+              }
+            </select>
+          </div>
+          <div class="field-group">
+            <label class="field-group__label">ID entidad</label>
+            <input class="field-group__input" type="number" min="1" formControlName="entity_id" placeholder="Ej: 42" />
+          </div>
+        </div>
+        <div class="modal-box__actions">
+          <button type="button" class="btn btn--ghost" (click)="closeModal()">Cancelar</button>
+          <button type="submit" class="btn btn--primary" [disabled]="saving()">
+            @if (saving()) { <span class="btn-spinner"></span> } @else { Registrar }
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}
+
+<!-- ═══ Modal Movimientos ═══ -->
+@if (activeModal() === 'movements') {
+  <div class="modal-backdrop" (click)="closeModal()">
+    <div class="modal-box modal-box--xl" (click)="$event.stopPropagation()">
+      <div class="modal-box__header">
+        <h3 class="modal-box__title">📊 Movimientos del turno</h3>
+        <button class="modal-box__close" (click)="closeModal()">✕</button>
+      </div>
+      @if (movements().length === 0) {
+        <div class="empty"><span class="empty__icon">📭</span><p>Sin movimientos registrados</p></div>
+      } @else {
+        <div class="table-wrapper">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Usuario</th>
+                <th>Fecha y hora</th>
+                <th>Tipo</th>
+                <th>Descripción</th>
+                <th>Entidad</th>
+                <th>Valor</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (mov of movements(); track mov.id) {
+                <tr>
+                  <td data-label="Usuario">{{ mov.user ? mov.user.first_name + ' ' + mov.user.last_name : '—' }}</td>
+                  <td data-label="Fecha">{{ formatDate(mov.created_at) }}</td>
+                  <td data-label="Tipo">
+                    <span class="mov-badge" [class.mov-badge--income]="mov.type === 'income'" [class.mov-badge--withdrawal]="mov.type === 'withdrawal'">
+                      {{ movTypeLabel(mov.type) }}
+                    </span>
+                  </td>
+                  <td data-label="Descripción">{{ mov.reason }}</td>
+                  <td data-label="Entidad">{{ entityLabel(mov.entity) }}</td>
+                  <td data-label="Valor" [class.text-negative]="mov.type === 'withdrawal'">
+                    {{ mov.type === 'withdrawal' ? '−' : '+' }}{{ formatCurrency(+mov.amount) }}
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+      <div class="modal-box__actions">
+        <button class="btn btn--ghost" (click)="closeModal()">Cerrar</button>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- ═══ Modal Cierre de Caja ═══ -->
+@if (activeModal() === 'close') {
+  <div class="modal-backdrop" (click)="closeModal()">
+    <div class="modal-box modal-box--xl" (click)="$event.stopPropagation()">
+      <div class="modal-box__header">
+        <h3 class="modal-box__title">🔒 Cierre de caja</h3>
+        <button class="modal-box__close" (click)="closeModal()">✕</button>
+      </div>
+      <div class="modal-form">
+
+        <!-- Resumen -->
+        <div class="close-summary">
+          <div class="close-summary__item">
+            <span class="close-summary__label">Saldo en sistema</span>
+            <span class="close-summary__value" [class.text-negative]="isNegative()">{{ formatCurrency(current()!.actual_amount) }}</span>
+          </div>
+          <div class="close-summary__item">
+            <span class="close-summary__label">Total ingresos</span>
+            <span class="close-summary__value close-summary__value--income">+{{ formatCurrency(totalIncome()) }}</span>
+          </div>
+          <div class="close-summary__item">
+            <span class="close-summary__label">Total retiros</span>
+            <span class="close-summary__value close-summary__value--withdrawal">−{{ formatCurrency(totalWithdrawal()) }}</span>
+          </div>
+        </div>
+
+        <!-- Movimientos del turno -->
+        @if (movements().length > 0) {
+          <div class="section-divider"><h3 class="section-divider__title">Movimientos del turno</h3></div>
+          <div class="table-wrapper">
+            <table class="data-table data-table--compact">
+              <thead>
+                <tr><th>Tipo</th><th>Descripción</th><th>Valor</th><th>Fecha</th></tr>
+              </thead>
+              <tbody>
+                @for (mov of movements(); track mov.id) {
+                  <tr>
+                    <td data-label="Tipo">
+                      <span class="mov-badge" [class.mov-badge--income]="mov.type === 'income'" [class.mov-badge--withdrawal]="mov.type === 'withdrawal'">
+                        {{ movTypeLabel(mov.type) }}
+                      </span>
+                    </td>
+                    <td data-label="Descripción">{{ mov.reason }}</td>
+                    <td data-label="Valor" [class.text-negative]="mov.type === 'withdrawal'">
+                      {{ mov.type === 'withdrawal' ? '−' : '+' }}{{ formatCurrency(+mov.amount) }}
+                    </td>
+                    <td data-label="Fecha">{{ formatDate(mov.created_at) }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+
+        <!-- Arqueo -->
+        <div class="section-divider"><h3 class="section-divider__title">Arqueo de caja</h3></div>
+        <div class="form-grid">
+          <div class="field-group">
+            <label class="field-group__label">Monto físico contado</label>
+            <input class="field-group__input" type="number" min="0" step="0.01"
+              [ngModel]="closingAmount()" (ngModelChange)="closingAmount.set($event)"
+              [ngModelOptions]="{standalone: true}" placeholder="0" />
+          </div>
+
+          <div class="field-group field-group--full">
+            <label class="field-group__label">Correo para reporte <span class="required">*</span></label>
+            <input class="field-group__input" type="email"
+              [ngModel]="reportEmail()" (ngModelChange)="reportEmail.set($event)"
+              [ngModelOptions]="{standalone: true}" placeholder="correo@ejemplo.com" />
+          </div>
+        </div>
+
+        <div class="modal-box__actions">
+          <button type="button" class="btn btn--ghost" (click)="closeModal()">Cancelar</button>
+          <button type="button" class="btn btn--danger" [disabled]="saving() || !reportEmail()" (click)="submitClose()">
+            @if (saving()) { <span class="btn-spinner"></span> } @else { Confirmar cierre }
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- ═══ Resultado Cierre ═══ -->
+@if (closeResult()) {
+  <div class="modal-backdrop" (click)="closeResult.set(null)">
+    <div class="modal-box" (click)="$event.stopPropagation()">
+      <div class="modal-box__header">
+        <h3 class="modal-box__title">📋 Resumen de cierre</h3>
+        <button class="modal-box__close" (click)="closeResult.set(null)">✕</button>
+      </div>
+      <div class="close-summary">
+        <div class="close-summary__item">
+          <span class="close-summary__label">Monto esperado</span>
+          <span class="close-summary__value">{{ formatCurrency(closeResult()!.expected_amount) }}</span>
+        </div>
+        <div class="close-summary__item">
+          <span class="close-summary__label">Monto contado</span>
+          <span class="close-summary__value">{{ formatCurrency(closeResult()!.actual_amount) }}</span>
+        </div>
+        <div class="close-summary__item">
+          <span class="close-summary__label">Diferencia</span>
+          <span class="close-summary__value" [class.text-negative]="+closeResult()!.difference < 0">
+            {{ formatCurrency(closeResult()!.difference) }}
+          </span>
+        </div>
+      </div>
+      <div class="modal-box__actions">
+        <button class="btn btn--primary" (click)="closeResult.set(null)">Aceptar</button>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- Toast -->
+@if (toast()) {
+  <div class="cash-toast"
+    [class.cash-toast--success]="toast()!.type === 'success'"
+    [class.cash-toast--error]="toast()!.type === 'error'"
+    [class.cash-toast--warning]="toast()!.type === 'warning'">
+    <span>{{ toast()!.type === 'success' ? '✅' : toast()!.type === 'warning' ? '⚠️' : '❌' }}</span>
+    <p>{{ toast()!.message }}</p>
+    <button (click)="toast.set(null)">✕</button>
+  </div>
+}

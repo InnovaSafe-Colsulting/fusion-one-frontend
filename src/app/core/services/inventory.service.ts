@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { Observable, map, of, catchError } from 'rxjs';
 import { ApiService } from './api.service';
-import { Inventory, InventoryMovement } from '../models/inventory.model';
+import { Inventory, InventoryMovement, InventoryStock } from '../models/inventory.model';
 
 @Injectable({ providedIn: 'root' })
 export class InventoryService {
@@ -54,6 +54,14 @@ export class InventoryService {
 
   patchQuantities(id: number, body: { quantity?: number; reserved_quantity?: number; reserved_at?: string | null }): Observable<Inventory> {
     return this.api.patch<any>(`inventory/${id}/quantities`, body).pipe(map(r => r?.data ?? r));
+  }
+
+  getStock(search?: string): Observable<InventoryStock[]> {
+    const q = search ? `?search=${encodeURIComponent(search)}` : '';
+    return this.api.get<any>(`inventory/stock${q}`).pipe(
+      map(r => r?.data ?? []),
+      catchError(() => of([]))
+    );
   }
 
   // ── Inventory Movements ──

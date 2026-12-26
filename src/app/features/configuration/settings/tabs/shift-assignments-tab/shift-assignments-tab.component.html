@@ -1,0 +1,158 @@
+<div class="sa-tab">
+
+  @if (loading()) {
+    <div class="sa-loading"><span class="sa-loading__spinner"></span><p>Cargando...</p></div>
+  } @else if (isBlocked()) {
+
+    <!-- Bloqueado -->
+    <div class="sa-blocked">
+      <span class="sa-blocked__icon">🔒</span>
+      <h3 class="sa-blocked__title">Sección bloqueada</h3>
+      <p class="sa-blocked__desc">
+        Para gestionar asignaciones de turnos necesitas tener al menos
+        @if (employees().length === 0) { <strong>un empleado activo</strong> }
+        @if (employees().length === 0 && shifts().length === 0) { y }
+        @if (shifts().length === 0) { <strong>un turno creado</strong> }
+        en el sistema.
+      </p>
+    </div>
+
+  } @else {
+
+    <!-- Header -->
+    <div class="sa-header">
+      <p class="sa-header__count">{{ assignments().length }} asignación(es)</p>
+      <button class="btn btn--primary btn--sm" (click)="openCreate()">+ Nueva asignación</button>
+    </div>
+
+    <!-- Tabla -->
+    @if (assignments().length === 0) {
+      <div class="sa-empty"><span class="sa-empty__icon">📋</span><p>No hay asignaciones registradas</p></div>
+    } @else {
+      <div class="table-wrapper">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Empleado</th>
+              <th>Cargo</th>
+              <th>Turno</th>
+              <th>Estado</th>
+              <th>Opciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (a of assignments(); track a.id) {
+              <tr>
+                <td data-label="Empleado">{{ empName(a) }}</td>
+                <td data-label="Cargo">{{ positionName(a) }}</td>
+                <td data-label="Turno">{{ shiftLabel(a) }}</td>
+                <td data-label="Estado">
+                  <span class="sa-badge" [class.sa-badge--active]="a.status === 'active'" [class.sa-badge--inactive]="a.status !== 'active'">
+                    {{ a.status === 'active' ? 'Activo' : 'Inactivo' }}
+                  </span>
+                </td>
+                <td data-label="Opciones">
+                  <div class="sa-actions">
+                    <button class="action-btn action-btn--edit" (click)="openEdit(a)" title="Editar">✏️</button>
+                    <button class="action-btn action-btn--delete" (click)="confirmDelete(a)" title="Eliminar">🗑️</button>
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+
+  }
+
+</div>
+
+<!-- ═══ Modal Crear / Editar ═══ -->
+@if (showModal()) {
+  <div class="modal-backdrop" (click)="closeModal()">
+    <div class="modal-box" (click)="$event.stopPropagation()">
+      <div class="modal-box__header">
+        <h3 class="modal-box__title">{{ editingId() ? 'Editar asignación' : 'Nueva asignación' }}</h3>
+        <button class="modal-box__close" (click)="closeModal()">✕</button>
+      </div>
+      <form [formGroup]="form" (ngSubmit)="save()" class="modal-form">
+        <div class="form-grid">
+
+          <div class="field-group field-group--full">
+            <label class="field-group__label">Empleado <span class="required">*</span></label>
+            <select class="field-group__input" formControlName="employee_id">
+              <option [value]="null" disabled>Seleccionar empleado...</option>
+              @for (emp of employees(); track emp.id) {
+                <option [value]="emp.id">{{ emp.first_name }} {{ emp.last_name }}</option>
+              }
+            </select>
+            @if (fieldError('employee_id')) { <span class="field-error">{{ fieldError('employee_id') }}</span> }
+          </div>
+
+          <div class="field-group field-group--full">
+            <label class="field-group__label">Cargo</label>
+            <div class="field-group__readonly">{{ selectedPositionName() }}</div>
+          </div>
+
+          <div class="field-group field-group--full">
+            <label class="field-group__label">Turno <span class="required">*</span></label>
+            <select class="field-group__input" formControlName="shift_id">
+              <option [value]="null" disabled>Seleccionar turno...</option>
+              @for (s of shifts(); track s.id) {
+                <option [value]="s.id">{{ shiftOptionLabel(s) }}</option>
+              }
+            </select>
+            @if (fieldError('shift_id')) { <span class="field-error">{{ fieldError('shift_id') }}</span> }
+          </div>
+
+          <div class="field-group field-group--full">
+            <label class="field-group__label">Estado</label>
+            <div class="sa-toggle-row">
+              <span class="sa-toggle-label">{{ form.get('status')!.value === 'active' ? 'Activo' : 'Inactivo' }}</span>
+              <label class="sa-toggle">
+                <input type="checkbox"
+                  [checked]="form.get('status')!.value === 'active'"
+                  (change)="form.patchValue({ status: $any($event.target).checked ? 'active' : 'inactive' })" />
+                <span class="sa-toggle__slider"></span>
+              </label>
+            </div>
+          </div>
+
+        </div>
+        <div class="modal-box__actions">
+          <button type="button" class="btn btn--ghost" (click)="closeModal()">Cancelar</button>
+          <button type="submit" class="btn btn--primary" [disabled]="saving()">
+            @if (saving()) { <span class="btn-spinner"></span> } @else { Guardar }
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}
+
+<!-- ═══ Confirmar Eliminar ═══ -->
+@if (toDelete()) {
+  <div class="modal-backdrop" (click)="cancelDelete()">
+    <div class="modal-box modal-box--sm" (click)="$event.stopPropagation()">
+      <div class="modal-box__header">
+        <h3 class="modal-box__title">Eliminar asignación</h3>
+        <button class="modal-box__close" (click)="cancelDelete()">✕</button>
+      </div>
+      <p class="confirm-text">¿Eliminar la asignación de <strong>{{ empName(toDelete()!) }}</strong>? Esta acción no se puede deshacer.</p>
+      <div class="modal-box__actions">
+        <button class="btn btn--ghost" (click)="cancelDelete()">Cancelar</button>
+        <button class="btn btn--danger" (click)="doDelete()">Eliminar</button>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- Toast -->
+@if (toast()) {
+  <div class="sa-toast" [class.sa-toast--error]="toast()!.type === 'error'">
+    <span>{{ toast()!.type === 'success' ? '✅' : '❌' }}</span>
+    <p>{{ toast()!.message }}</p>
+    <button (click)="toast.set(null)">✕</button>
+  </div>
+}

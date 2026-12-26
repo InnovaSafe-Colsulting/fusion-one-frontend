@@ -3,6 +3,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { forkJoin } from 'rxjs';
 import { BranchService } from '../../../../core/services/branch.service';
+import { BranchStateService } from '../../../../core/services/branch-state.service';
 import { CityService } from '../../../../core/services/city.service';
 import { City } from '../../../../core/models/city.model';
 
@@ -19,8 +20,9 @@ export class BranchFormComponent implements OnInit {
   private route         = inject(ActivatedRoute);
   private router        = inject(Router);
   private fb            = inject(FormBuilder);
-  private branchService = inject(BranchService);
-  private cityService   = inject(CityService);
+  private branchService      = inject(BranchService);
+  private branchStateService = inject(BranchStateService);
+  private cityService        = inject(CityService);
 
   mode    = signal<Mode>('create');
   loading = signal(true);
@@ -79,7 +81,12 @@ export class BranchFormComponent implements OnInit {
       : this.branchService.createBranch(body as any);
 
     request$.subscribe({
-      next: () => this.router.navigate(['/administration/branches']),
+      next: (branch) => {
+        if (this.mode() === 'create') {
+          this.branchStateService.branches.update(list => [...list, branch]);
+        }
+        this.router.navigate(['/administration/branches']);
+      },
       error: (err) => {
         if (err?.status === 422 && err?.error?.errors) {
           this.serverErrors.set(err.error.errors);

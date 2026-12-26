@@ -103,7 +103,7 @@
             <div>
               <p class="alert-item__title">{{ a.label }}</p>
               <p class="alert-item__desc">{{ alertsForType(a.type).length }} alerta(s) activa(s)</p>
-              <a class="alert-item__link" (click)="openAlerts(a.type)">Ver detalles</a>
+              <a class="alert-item__link" (click)="a.type === 'CRITICAL_INVENTORY' ? openInventory() : openAlerts(a.type)">Ver detalles</a>
             </div>
           </div>
         }
@@ -318,7 +318,7 @@
             </div>
           }
         }
-      } @else if (selectedAlertType() === 'CRITICAL_INVENTORY') {
+      } @else if (selectedAlertType() === 'critical_inventory') {
         @if (criticalInventory().length === 0) {
           <p class="empty-state">No hay productos en inventario crítico</p>
         } @else {
@@ -336,7 +336,7 @@
             }
           </div>
         }
-      } @else if (selectedAlertType() === 'PRODUCT_NEAR_EXPIRY') {
+      } @else if (selectedAlertType() === 'product_near_expiry') {
         @if (expirationAlerts().length === 0) {
           <p class="empty-state">No hay productos próximos a vencer</p>
         } @else {

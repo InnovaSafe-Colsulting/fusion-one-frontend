@@ -1,0 +1,60 @@
+<div class="staff-page">
+
+  <!-- Tabs nav -->
+  <div class="tabs-nav">
+    @for (tab of tabs; track tab.id) {
+      @if (tab.id === 'shifts') {
+        <div
+          class="tabs-nav__item tabs-nav__item--wrapper"
+          (mouseenter)="onShiftsClick()"
+          (mouseleave)="hideShiftTooltip()"
+          (click)="onShiftsClick()"
+        >
+          <button
+            class="tabs-nav__item"
+            [class.tabs-nav__item--active]="activeTab() === 'shifts'"
+            [class.tabs-nav__item--disabled]="!hasSchedules()"
+            [disabled]="!hasSchedules()"
+            (click)="setTab('shifts')"
+          >
+            <span class="tabs-nav__icon">{{ tab.icon }}</span>
+            <span class="tabs-nav__label">{{ tab.label }}</span>
+          </button>
+          @if (showShiftTooltip() && !hasSchedules()) {
+            <div class="shift-tooltip">Para asignar un turno debes tener creado aunque sea un horario</div>
+          }
+        </div>
+      } @else {
+        <button class="tabs-nav__item" [class.tabs-nav__item--active]="activeTab() === tab.id" (click)="setTab(tab.id)">
+          <span class="tabs-nav__icon">{{ tab.icon }}</span>
+          <span class="tabs-nav__label">{{ tab.label }}</span>
+        </button>
+      }
+    }
+  </div>
+
+  <!-- Tab content -->
+  <div class="tab-content">
+    @switch (activeTab()) {
+      @case ('employees') {
+        <app-employees-tab />
+      }
+      @case ('roles') {
+        <app-roles-tab />
+      }
+      @case ('shifts') {
+        <app-shifts-tab [employees]="employees()" />
+      }
+      @case ('schedules') {
+        <app-schedules-tab (schedulesCount)="hasSchedules.set($event > 0)" />
+      }
+      @case ('commissions') {
+        <app-commissions-tab />
+      }
+      @case ('performance') {
+        <app-performance-tab />
+      }
+    }
+  </div>
+
+</div>
